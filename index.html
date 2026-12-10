@@ -1,0 +1,4933 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#050505" />
+  <title>SYNAPSEONE</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS & RESET
+       ===================================================================== */
+    :root {
+      --bg: #050505;
+      --sidebar-bg: #09090b;
+      --composer-bg: #111114;
+      --surface-hover: rgba(255, 255, 255, 0.06);
+      --surface-active: rgba(255, 255, 255, 0.09);
+      --user-bubble: #1b1b1f;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f4f4f5;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --sidebar-width: 264px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow: hidden;
+    }
+
+    body {
+      height: 100dvh;
+      display: flex;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
+    button, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.13);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    /* =====================================================================
+       APP SHELL (SIDEBAR + MAIN WORKSPACE)
+       ===================================================================== */
+    .app-layout {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Mobile backdrop for drawer sidebar */
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+
+    .sidebar-backdrop.open {
+      display: block;
+    }
+
+    /* =====================================================================
+       CONVERSATION SIDEBAR (CHATGPT / CLAUDE / GEMINI STYLE)
+       ===================================================================== */
+    .sidebar {
+      width: var(--sidebar-width);
+      flex-shrink: 0;
+      height: 100%;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      transition: margin-left 0.22s ease, transform 0.22s ease;
+      z-index: 40;
+    }
+
+    .sidebar.collapsed {
+      margin-left: calc(var(--sidebar-width) * -1);
+    }
+
+    @media (max-width: 767px) {
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        margin-left: 0 !important;
+        transform: translateX(-100%);
+      }
+
+      .sidebar.mobile-open {
+        transform: translateX(0);
+      }
+    }
+
+    .sidebar-header {
+      height: 56px;
+      padding: 0 12px 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .wordmark {
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      user-select: none;
+      display: flex;
+      align-items: baseline;
+    }
+
+    .wordmark strong {
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .wordmark span {
+      font-weight: 300;
+      color: #8b8b93;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      transition: background 0.15s ease, color 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-hover);
+      color: #ffffff;
+    }
+
+    .new-chat-wrap {
+      padding: 6px 10px 10px;
+      flex-shrink: 0;
+    }
+
+    .new-chat-btn {
+      width: 100%;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: #ffffff;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .new-chat-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .chat-list-section {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 10px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .chat-list-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 10px 10px 6px;
+      user-select: none;
+    }
+
+    .chat-list-empty {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      padding: 8px 10px;
+    }
+
+    .chat-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      text-align: left;
+      transition: background 0.15s ease, color 0.15s ease;
+      cursor: pointer;
+    }
+
+    .chat-item:hover {
+      background: var(--surface-hover);
+      color: #ffffff;
+    }
+
+    .chat-item.active {
+      background: var(--surface-active);
+      color: #ffffff;
+    }
+
+    .chat-item-title {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 400;
+    }
+
+    .chat-item.active .chat-item-title {
+      font-weight: 500;
+    }
+
+    .chat-delete-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      opacity: 0;
+      flex-shrink: 0;
+      transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .chat-item:hover .chat-delete-btn,
+    .chat-item.active .chat-delete-btn {
+      opacity: 1;
+    }
+
+    @media (hover: none) {
+      .chat-delete-btn {
+        opacity: 0.7;
+      }
+    }
+
+    .chat-delete-btn:hover {
+      background: rgba(239, 68, 68, 0.15);
+      color: #fca5a5;
+    }
+
+    /* =====================================================================
+       MAIN COLUMN & TOP HEADER
+       ===================================================================== */
+    .main-column {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .topbar {
+      height: 56px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(5, 5, 5, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      z-index: 25;
+    }
+
+    @media (min-width: 640px) {
+      .topbar {
+        padding: 0 20px;
+      }
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .topbar-brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* On desktop when sidebar is open, hide duplicate brand in topbar */
+    @media (min-width: 768px) {
+      .app-layout:not(.sidebar-is-collapsed) .topbar-brand-group {
+        display: none;
+      }
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nav-btn {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      padding: 7px 11px;
+      border-radius: 8px;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    .nav-btn:hover {
+      color: #ffffff;
+      background: var(--surface-hover);
+    }
+
+    .support-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 500;
+      color: #ffffff;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .support-btn:hover {
+      border-color: var(--border-strong);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    /* =====================================================================
+       CHAT SHELL (EMPTY STATE + ACTIVE STREAM)
+       ===================================================================== */
+    .chat-shell {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .chat-shell.is-empty {
+      justify-content: center;
+      align-items: center;
+      padding: 0 16px 52px;
+    }
+
+    .chat-shell.is-empty .messages-scroll {
+      display: none;
+    }
+
+    .empty-heading {
+      display: none;
+      position: relative;
+      isolation: isolate;
+      text-align: center;
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      color: #ffffff;
+      margin-bottom: 28px;
+      padding-bottom: 12px;
+    }
+
+    /* Synchronized pulsing Ultraviolet glow aura beneath the underline */
+    .empty-heading::before {
+      content: '';
+      position: absolute;
+      left: 6%;
+      right: 6%;
+      bottom: -1px;
+      height: 5px;
+      border-radius: 9999px;
+      background: linear-gradient(
+        90deg,
+        #3A1CFF 0%,
+        #8A2BFF 12.5%,
+        #FF3EC8 25%,
+        #5CE1FF 37.5%,
+        #3A1CFF 50%,
+        #8A2BFF 62.5%,
+        #FF3EC8 75%,
+        #5CE1FF 87.5%,
+        #3A1CFF 100%
+      );
+      background-size: 200% 100%;
+      filter: blur(11px);
+      z-index: -1;
+      pointer-events: none;
+      animation:
+        underlineSlide 7s linear infinite,
+        underlineGlowPulse 4.4s ease-in-out infinite;
+    }
+
+    /* Tapered, edge-fading Ultraviolet filament sliding left to right */
+    .empty-heading::after {
+      content: '';
+      position: absolute;
+      left: -4%;
+      right: -4%;
+      bottom: 0;
+      height: 3px;
+      background: linear-gradient(
+        90deg,
+        #3A1CFF 0%,
+        #8A2BFF 12.5%,
+        #FF3EC8 25%,
+        #5CE1FF 37.5%,
+        #3A1CFF 50%,
+        #8A2BFF 62.5%,
+        #FF3EC8 75%,
+        #5CE1FF 87.5%,
+        #3A1CFF 100%
+      );
+      background-size: 200% 100%;
+      clip-path: ellipse(50% 50% at 50% 50%);
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 20%, #000 80%, transparent 100%);
+      mask-image: linear-gradient(90deg, transparent 0%, #000 20%, #000 80%, transparent 100%);
+      pointer-events: none;
+      animation:
+        underlineSlide 7s linear infinite,
+        underlineLinePulse 4.4s ease-in-out infinite;
+    }
+
+    @keyframes underlineSlide {
+      0% { background-position: 100% 0%; }
+      100% { background-position: 0% 0%; }
+    }
+
+    @keyframes underlineGlowPulse {
+      0%, 100% {
+        opacity: 0.35;
+        transform: scaleX(0.92) scaleY(0.85);
+      }
+      50% {
+        opacity: 0.95;
+        transform: scaleX(1.03) scaleY(1.35);
+      }
+    }
+
+    @keyframes underlineLinePulse {
+      0%, 100% { opacity: 0.82; }
+      50% { opacity: 1; }
+    }
+
+    @media (min-width: 640px) {
+      .empty-heading {
+        font-size: 32px;
+      }
+    }
+
+    .chat-shell.is-empty .empty-heading {
+      display: inline-block;
+    }
+
+    /* Messages Stream */
+    .messages-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 28px 16px 36px;
+      width: 100%;
+    }
+
+    .messages-inner {
+      max-width: 740px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .msg-row {
+      display: flex;
+      width: 100%;
+    }
+
+    .msg-row.user {
+      justify-content: flex-end;
+    }
+
+    .user-bubble {
+      max-width: 82%;
+      background: var(--user-bubble);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 20px;
+      padding: 11px 16px;
+      font-size: 15px;
+      line-height: 1.55;
+      color: #ffffff;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .msg-row.assistant {
+      justify-content: flex-start;
+    }
+
+    .assistant-turn {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Inline loading / thinking state */
+    .status-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 340px;
+      padding: 4px 0;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    /* Ultraviolet pulsing pseudo-sphere blob loader */
+    .thinking-orb {
+      position: relative;
+      isolation: isolate;
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      border-radius: 56% 44% 60% 40% / 44% 58% 42% 56%;
+      background:
+        radial-gradient(circle at 28% 26%, rgba(92, 225, 255, 0.95) 0%, rgba(92, 225, 255, 0) 48%),
+        radial-gradient(circle at 74% 34%, rgba(255, 62, 200, 0.95) 0%, rgba(255, 62, 200, 0) 56%),
+        radial-gradient(circle at 28% 78%, rgba(58, 28, 255, 0.95) 0%, rgba(58, 28, 255, 0) 60%),
+        radial-gradient(circle at 66% 74%, #8A2BFF 0%, #3A1CFF 100%);
+      background-size: 140% 140%;
+      box-shadow:
+        inset -3px -4px 7px rgba(58, 28, 255, 0.75),
+        inset 2px 2px 5px rgba(255, 255, 255, 0.42),
+        0 0 12px rgba(138, 43, 255, 0.7),
+        0 0 22px rgba(255, 62, 200, 0.35);
+      animation:
+        orbMorph 3.2s ease-in-out infinite,
+        orbFlow 4.2s ease-in-out infinite;
+    }
+
+    .thinking-orb::before {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border-radius: inherit;
+      background: conic-gradient(from 0deg, #3A1CFF, #8A2BFF, #FF3EC8, #5CE1FF, #3A1CFF);
+      filter: blur(7px);
+      opacity: 0.65;
+      z-index: -1;
+      animation: orbAuraSpin 3.4s linear infinite;
+    }
+
+    .thinking-orb::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 4px;
+      width: 7px;
+      height: 4.5px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0%, rgba(92, 225, 255, 0.15) 75%, transparent 100%);
+      transform: rotate(-28deg);
+      pointer-events: none;
+    }
+
+    @keyframes orbMorph {
+      0%, 100% {
+        border-radius: 56% 44% 60% 40% / 44% 58% 42% 56%;
+        transform: scale(0.94);
+      }
+      33% {
+        border-radius: 42% 58% 46% 54% / 58% 42% 56% 44%;
+        transform: scale(1.1);
+      }
+      66% {
+        border-radius: 52% 48% 38% 62% / 48% 60% 40% 52%;
+        transform: scale(0.98);
+      }
+    }
+
+    @keyframes orbFlow {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
+
+    @keyframes orbAuraSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    .status-text {
+      background: linear-gradient(90deg, #a1a1aa 0%, #ffffff 50%, #a1a1aa 100%);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: statusShimmer 2.4s linear infinite;
+      transition: opacity 0.22s ease;
+    }
+
+    .status-text.fading {
+      opacity: 0;
+    }
+
+    @keyframes statusShimmer {
+      0% { background-position: 200% center; }
+      100% { background-position: -200% center; }
+    }
+
+    /* Shimmer placeholder while generating an image */
+    .image-skeleton {
+      width: 100%;
+      max-width: 420px;
+      aspect-ratio: 4 / 3;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: linear-gradient(110deg, #101013 25%, #19191f 50%, #101013 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s ease-in-out infinite;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Generated Image Card */
+    .gen-image-card {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .gen-image-card img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .img-download-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(10, 10, 12, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(8px);
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .img-download-btn:hover {
+      background: rgba(10, 10, 12, 0.94);
+    }
+
+    .img-download-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Sleek Code Block Card (Deadpan Pro UI for Terrible Code) */
+    .code-card {
+      width: 100%;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      background: #0c0c0f;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+    }
+
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: #141418;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .code-lang {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      text-transform: lowercase;
+      user-select: none;
+    }
+
+    .code-copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .code-copy-btn:hover {
+      background: var(--surface-hover);
+      color: #ffffff;
+    }
+
+    .code-pre {
+      margin: 0;
+      padding: 15px 16px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.62;
+      color: #e4e4e7;
+      tab-size: 2;
+    }
+
+    .code-pre code {
+      font-family: inherit;
+    }
+
+    .tok-comment { color: #71717a; font-style: italic; }
+    .tok-string { color: #fde68a; }
+    .tok-kw { color: #93c5fd; }
+    .tok-num { color: #fda4af; }
+
+    /* Minimal Collapsible Thinking Trace */
+    .thought-toggle {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text-muted);
+      padding: 2px 0;
+      transition: color 0.15s ease;
+    }
+
+    .thought-toggle:hover {
+      color: #d4d4d8;
+    }
+
+    .thought-chevron {
+      width: 14px;
+      height: 14px;
+      transition: transform 0.18s ease;
+    }
+
+    .thought-wrap.open .thought-chevron {
+      transform: rotate(90deg);
+    }
+
+    .thought-body {
+      display: none;
+      margin-top: 6px;
+      padding: 2px 0 2px 14px;
+      border-left: 2px solid rgba(255, 255, 255, 0.12);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.65;
+      color: var(--text-muted);
+      white-space: pre-wrap;
+    }
+
+    .thought-wrap.open .thought-body {
+      display: block;
+    }
+
+    .assistant-prose {
+      font-size: 15.5px;
+      line-height: 1.68;
+      color: #ececef;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .msg-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    .icon-action {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .icon-action:hover {
+      background: var(--surface-hover);
+      color: #ffffff;
+    }
+
+    /* =====================================================================
+       FLOATING COMPOSER
+       ===================================================================== */
+    .composer-area {
+      width: 100%;
+      flex-shrink: 0;
+      padding: 0 16px calc(18px + env(safe-area-inset-bottom));
+      background: linear-gradient(to bottom, rgba(5, 5, 5, 0) 0%, rgba(5, 5, 5, 0.92) 28%, #050505 100%);
+    }
+
+    .chat-shell.is-empty .composer-area {
+      background: none;
+      padding: 0;
+    }
+
+    .composer-form {
+      max-width: 740px;
+      margin: 0 auto;
+      background: var(--composer-bg);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 22px;
+      padding: 12px 14px 10px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+      transition: border-color 0.15s ease;
+    }
+
+    .composer-form:focus-within {
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    .prompt-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      resize: none;
+      font-size: 15.5px;
+      line-height: 1.5;
+      color: #ffffff;
+      max-height: 180px;
+      padding: 2px 0;
+    }
+
+    .prompt-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .composer-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .composer-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .composer-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .tool-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 9999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+
+    .tool-toggle:hover {
+      background: var(--surface-hover);
+      color: #ffffff;
+    }
+
+    .tool-toggle.active {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .stop-speak-btn {
+      display: none;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-radius: 9999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      transition: background 0.15s ease;
+    }
+
+    .stop-speak-btn.visible {
+      display: inline-flex;
+    }
+
+    .stop-speak-btn:hover {
+      background: rgba(239, 68, 68, 0.22);
+    }
+
+    .send-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      background: #ffffff;
+      color: #050505;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: opacity 0.15s ease, transform 0.1s ease, background 0.15s ease;
+    }
+
+    .send-btn:hover:not(:disabled) {
+      background: #e4e4e7;
+    }
+
+    .send-btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .send-btn:disabled {
+      opacity: 0.28;
+      cursor: not-allowed;
+    }
+
+    /* =====================================================================
+       MODALS & TOAST
+       ===================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.76);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 430px;
+      background: #0e0e10;
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-card h3 {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .modal-close {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      font-size: 20px;
+      line-height: 1;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .modal-close:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+    }
+
+    .modal-card p {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+
+    .modal-card strong {
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .modal-cta {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 10px;
+      background: #ffffff;
+      color: #050505;
+      font-size: 14px;
+      font-weight: 600;
+      transition: background 0.15s ease;
+    }
+
+    .modal-cta:hover {
+      background: #e4e4e7;
+    }
+
+    .support-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .paypal-cta-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .paypal-cta-wrap:hover .modal-cta {
+      background: #e4e4e7;
+    }
+
+    .paypal-cta-visual {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      text-decoration: none;
+      text-align: center;
+    }
+
+    .paypal-sdk-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      opacity: 0;
+      pointer-events: none;
+      cursor: pointer;
+    }
+
+    .paypal-sdk-overlay.ready {
+      pointer-events: auto;
+    }
+
+    .paypal-sdk-overlay > *,
+    .paypal-sdk-overlay img {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: fill;
+      display: block !important;
+      cursor: pointer !important;
+    }
+
+    .modal-secondary {
+      width: 100%;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      font-weight: 500;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .modal-secondary:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+      color: #ffffff;
+    }
+
+    /* In-app PayPal Donation Modal (matches PayPal Donate lightbox when SDK is unavailable) */
+    .paypal-modal-card {
+      width: 100%;
+      max-width: 404px;
+      background: #ffffff;
+      border-radius: 14px;
+      overflow: hidden;
+      color: #0f172a;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.72);
+    }
+
+    .paypal-modal-bar {
+      height: 44px;
+      padding: 0 14px 0 16px;
+      background: #f1f3f5;
+      border-bottom: 1px solid #e5e7eb;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .paypal-bar-dots {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .paypal-bar-dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 9999px;
+      background: #dce1e8;
+    }
+
+    .paypal-bar-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      font-size: 22px;
+      line-height: 1;
+      color: #9ca3af;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .paypal-bar-close:hover {
+      background: rgba(15, 23, 42, 0.06);
+      color: #374151;
+    }
+
+    .paypal-modal-body {
+      padding: 24px 24px 26px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .paypal-donate-eyebrow {
+      font-size: 13.5px;
+      color: #6b7280;
+      margin-bottom: 6px;
+    }
+
+    .paypal-donate-recipient {
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #0f172a;
+      margin-bottom: 8px;
+    }
+
+    .paypal-donate-desc {
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: #4b5563;
+      max-width: 310px;
+      margin-bottom: 22px;
+    }
+
+    .paypal-btn-stack {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .pp-pill-btn {
+      width: 100%;
+      height: 46px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 15px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: filter 0.15s ease, transform 0.1s ease, background 0.15s ease;
+    }
+
+    .pp-pill-btn:active {
+      transform: scale(0.985);
+    }
+
+    .pp-pill-paypal {
+      background: #ffc439;
+      color: #111827;
+    }
+
+    .pp-pill-paypal:hover {
+      filter: brightness(0.96);
+    }
+
+    .pp-wordmark {
+      font-weight: 800;
+      font-style: italic;
+      letter-spacing: -0.02em;
+      font-size: 16px;
+    }
+
+    .pp-wordmark-pay {
+      color: #003087;
+    }
+
+    .pp-wordmark-pal {
+      color: #0079c1;
+    }
+
+    .pp-pill-venmo {
+      background: #008cff;
+      color: #ffffff;
+    }
+
+    .pp-pill-venmo:hover {
+      filter: brightness(0.95);
+    }
+
+    .pp-venmo-word {
+      font-weight: 800;
+      font-style: italic;
+      letter-spacing: -0.03em;
+      font-size: 17px;
+    }
+
+    .pp-pill-card {
+      background: #ffffff;
+      border: 1.5px solid #003087;
+      color: #003087;
+      font-size: 14.5px;
+    }
+
+    .pp-pill-card:hover {
+      background: #f0f6ff;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(14px);
+      z-index: 70;
+      background: #18181b;
+      border: 1px solid var(--border-strong);
+      color: #fafafa;
+      font-size: 13px;
+      padding: 9px 16px;
+      border-radius: 9999px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="appLayout" class="app-layout">
+    <!-- Mobile drawer backdrop -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+    <!-- ==================== CONVERSATION SIDEBAR ==================== -->
+    <aside id="sidebar" class="sidebar" aria-label="Conversations">
+      <div class="sidebar-header">
+        <div class="wordmark">
+          <strong>SYNAPSE</strong><span>ONE</span>
+        </div>
+        <button id="collapseSidebarBtn" type="button" class="icon-btn" title="Close sidebar" aria-label="Close sidebar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
+        </button>
+      </div>
+
+      <div class="new-chat-wrap">
+        <button id="newChatBtn" type="button" class="new-chat-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          <span>New chat</span>
+        </button>
+      </div>
+
+      <div class="chat-list-section">
+        <div class="chat-list-label">Chats</div>
+        <div id="chatList"></div>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN COLUMN ==================== -->
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-brand-group">
+            <button id="openSidebarBtn" type="button" class="icon-btn" title="Open sidebar" aria-label="Open sidebar">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
+            </button>
+            <div class="wordmark">
+              <strong>SYNAPSE</strong><span>ONE</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button id="helpBtn" type="button" class="nav-btn">Need Help?</button>
+          <button id="supportBtn" type="button" class="support-btn">
+            <span>Support</span>
+            <span aria-hidden="true">❤️</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- ==================== CHAT WORKSPACE ==================== -->
+      <main id="chatShell" class="chat-shell is-empty">
+        <h1 class="empty-heading">What can I help with?</h1>
+
+        <div id="messagesScroll" class="messages-scroll">
+          <div id="messagesInner" class="messages-inner"></div>
+        </div>
+
+        <div class="composer-area">
+          <form id="composerForm" class="composer-form">
+            <textarea
+              id="promptInput"
+              class="prompt-input"
+              rows="1"
+              placeholder="Ask Synapse One anything..."
+            ></textarea>
+
+            <div class="composer-footer">
+              <div class="composer-left">
+                <button id="imageToggle" type="button" class="tool-toggle" aria-pressed="false" title="Create image">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                  <span>Image</span>
+                </button>
+
+                <button id="codeToggle" type="button" class="tool-toggle" aria-pressed="false" title="Generate code">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                  <span>Code</span>
+                </button>
+              </div>
+
+              <div class="composer-right">
+                <button id="stopSpeakBtn" type="button" class="stop-speak-btn">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+                  <span>Stop</span>
+                </button>
+
+                <button id="voiceToggle" type="button" class="tool-toggle active" aria-pressed="true" title="Toggle voice">
+                  <svg id="voiceIconOn" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                  <svg id="voiceIconOff" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>
+                  <span id="voiceLabel">Voice</span>
+                </button>
+
+                <button id="sendBtn" type="submit" class="send-btn" disabled aria-label="Send message">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+  <div id="helpModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-top">
+        <h3>Yes, this is obviously a joke.</h3>
+        <button type="button" class="modal-close" data-close="helpModal">&times;</button>
+      </div>
+      <p>
+        Under the hood, it genuinely runs a quantized <strong>SmolLM2-360M-Instruct</strong> model locally in your browser via WebGPU or WebAssembly, with a custom single-digit-IQ guardrail and terrible canvas art engine.
+      </p>
+      <button type="button" class="modal-cta" data-close="helpModal">Got It</button>
+    </div>
+  </div>
+
+  <div id="supportModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-top">
+        <h3>Support This Project</h3>
+        <button type="button" class="modal-close" data-close="supportModal">&times;</button>
+      </div>
+      <p>
+        Synapse One is completely free, open, and runs 100% locally on GitHub Pages with no logins or tracking. Thanks for checking out the project!
+      </p>
+      <div class="support-actions">
+        <div class="paypal-cta-wrap">
+          <button
+            id="paypalDonateTrigger"
+            type="button"
+            class="modal-cta paypal-cta-visual"
+          >
+            <span>Donate via PayPal</span>
+            <span aria-hidden="true">❤️</span>
+          </button>
+          <div id="paypalDonateSdkTarget" class="paypal-sdk-overlay" aria-label="Donate via PayPal"></div>
+        </div>
+        <button type="button" class="modal-secondary" data-close="supportModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-app PayPal Donation Modal (fallback when PayPal Donate SDK cannot mount in preview/sandbox) -->
+  <div id="paypalModal" class="modal-backdrop">
+    <div class="paypal-modal-card" role="dialog" aria-modal="true" aria-labelledby="paypalModalRecipient">
+      <div class="paypal-modal-bar">
+        <div class="paypal-bar-dots" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+        <button type="button" class="paypal-bar-close" data-close="paypalModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="paypal-modal-body">
+        <div class="paypal-donate-eyebrow">Donate to</div>
+        <div id="paypalModalRecipient" class="paypal-donate-recipient">Matt | CS Tech Solutions</div>
+        <div class="paypal-donate-desc">
+          Empower progress by supporting our online community tool development.
+        </div>
+        <div class="paypal-btn-stack">
+          <a
+            class="pp-pill-btn pp-pill-paypal"
+            href="https://www.paypal.com/donate/?hosted_button_id=E5ZY9CWMAV9Z6"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span class="pp-wordmark"><span class="pp-wordmark-pay">Pay</span><span class="pp-wordmark-pal">Pal</span></span>
+            <span>Donate</span>
+          </a>
+          <a
+            class="pp-pill-btn pp-pill-venmo"
+            href="https://www.paypal.com/donate/?hosted_button_id=E5ZY9CWMAV9Z6"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span class="pp-venmo-word">venmo</span>
+            <span>Donate</span>
+          </a>
+          <a
+            class="pp-pill-btn pp-pill-card"
+            href="https://www.paypal.com/donate/?hosted_button_id=E5ZY9CWMAV9Z6"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Donate with Debit or Credit Card
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="unavailableModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-top">
+        <h3>Service Temporarily Unavailable</h3>
+        <button type="button" class="modal-close" data-close="unavailableModal">&times;</button>
+      </div>
+      <p>
+        Synapse One is temporarily unavailable. Please try again shortly — we will be back soon.
+      </p>
+      <button type="button" class="modal-cta" data-close="unavailableModal">OK</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- ==================== APP LOGIC: LOCAL LLM, SIDEBAR HISTORY, BAD IMAGE GEN, VOICE ==================== -->
+  <script type="module">
+    import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+
+    env.allowLocalModels = false;
+    env.useBrowserCache = true;
+    if (env.backends?.onnx) {
+      env.backends.onnx.logLevel = 'error';
+    }
+
+    // Suppress harmless Emscripten ONNX Runtime warnings routed to console.error
+    const _origConsoleError = console.error.bind(console);
+    console.error = (...args) => {
+      if (typeof args[0] === 'string' && args[0].includes('[W:onnxruntime:')) return;
+      _origConsoleError(...args);
+    };
+
+    // =====================================================================
+    // 1. STATE & CONVERSATION STORAGE
+    // =====================================================================
+    const MODEL_ID = 'onnx-community/SmolLM2-360M-Instruct-ONNX';
+    const STORAGE_KEY = 'synapseone_conversations_v1';
+
+    const state = {
+      generator: null,
+      modelStatus: 'idle', // 'idle' | 'loading' | 'ready' | 'error'
+      device: 'wasm',
+      voiceEnabled: true,
+      imageMode: false,
+      codeMode: false,
+      isGenerating: false,
+      conversations: [],
+      activeChatId: null,
+    };
+
+    const SYSTEM_PROMPT =
+      "You are a friendly but completely clueless human with a single-digit IQ who knows almost nothing. " +
+      "Always reply in 1 or 2 short, plain English sentences. " +
+      "Admit you don't know how to help, stay on the user's topic, and offer a hilariously dumb guess. " +
+      "You can occasionally swear casually when frustrated or confused, but do not overdo it. " +
+      "Never invent fake words, never ramble off-topic, and never give real instructions or real math answers.";
+
+    const FEW_SHOT = [
+      { role: 'user', content: 'How do I build a website?' },
+      { role: 'assistant', content: "I don't know man, I have no idea how websites work. Maybe just write it on paper and tape it to the monitor?" },
+      { role: 'user', content: 'What is 14 + 27?' },
+      { role: 'assistant', content: "Uhh okay 14, 15, 16... oh shit I lost count. Man, math makes my head hurt. Probably like 63." },
+      { role: 'user', content: 'Can you help me build an app?' },
+      { role: 'assistant', content: "I honestly don't know how to make apps bro. I barely know how to open the settings on my phone." },
+    ];
+
+    // =====================================================================
+    // 2. DOM REFERENCES & UI HELPERS
+    // =====================================================================
+    const dom = {
+      appLayout: document.getElementById('appLayout'),
+      sidebar: document.getElementById('sidebar'),
+      sidebarBackdrop: document.getElementById('sidebarBackdrop'),
+      collapseSidebarBtn: document.getElementById('collapseSidebarBtn'),
+      openSidebarBtn: document.getElementById('openSidebarBtn'),
+      newChatBtn: document.getElementById('newChatBtn'),
+      chatList: document.getElementById('chatList'),
+      helpBtn: document.getElementById('helpBtn'),
+      supportBtn: document.getElementById('supportBtn'),
+      chatShell: document.getElementById('chatShell'),
+      messagesScroll: document.getElementById('messagesScroll'),
+      messagesInner: document.getElementById('messagesInner'),
+      composerForm: document.getElementById('composerForm'),
+      promptInput: document.getElementById('promptInput'),
+      imageToggle: document.getElementById('imageToggle'),
+      codeToggle: document.getElementById('codeToggle'),
+      voiceToggle: document.getElementById('voiceToggle'),
+      voiceIconOn: document.getElementById('voiceIconOn'),
+      voiceIconOff: document.getElementById('voiceIconOff'),
+      voiceLabel: document.getElementById('voiceLabel'),
+      stopSpeakBtn: document.getElementById('stopSpeakBtn'),
+      sendBtn: document.getElementById('sendBtn'),
+      toast: document.getElementById('toast'),
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      dom.toast.textContent = msg;
+      dom.toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => dom.toast.classList.remove('show'), 2200);
+    }
+
+    function showUnavailableModal() {
+      state.modelStatus = 'idle';
+      document.getElementById('unavailableModal').classList.add('open');
+    }
+
+    function updateSendState() {
+      dom.sendBtn.disabled = state.isGenerating || dom.promptInput.value.trim().length === 0;
+    }
+
+    function scrollToBottom() {
+      dom.messagesScroll.scrollTop = dom.messagesScroll.scrollHeight;
+    }
+
+    // =====================================================================
+    // 3. CONVERSATION HISTORY, SMART TITLES & SIDEBAR CONTROLS
+    // =====================================================================
+    function loadConversations() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            state.conversations = parsed;
+          }
+        }
+      } catch (err) {
+        console.warn('Could not load saved conversations:', err);
+        state.conversations = [];
+      }
+    }
+
+    function saveConversations() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.conversations));
+      } catch (err) {
+        // If generated images fill localStorage quota, retry without older image payloads
+        try {
+          const trimmed = state.conversations.map((chat, idx) => ({
+            ...chat,
+            messages: chat.messages.map((m) =>
+              idx > 2 && m.image ? { ...m, image: null } : m
+            ),
+          }));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+        } catch (nestedErr) {
+          console.warn('Could not save conversations to localStorage:', nestedErr);
+        }
+      }
+    }
+
+    function getActiveChat() {
+      if (!state.activeChatId) return null;
+      return state.conversations.find((c) => c.id === state.activeChatId) || null;
+    }
+
+    function createConversation() {
+      const chat = {
+        id: 'chat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        title: 'New chat',
+        hasGeneratedTitle: false,
+        messages: [],
+        updatedAt: Date.now(),
+      };
+      state.conversations.unshift(chat);
+      state.activeChatId = chat.id;
+      saveConversations();
+      return chat;
+    }
+
+    function toTitleCase(str) {
+      const minor = new Set(['a', 'an', 'the', 'of', 'in', 'on', 'for', 'to', 'and', 'or', 'with', 'at', 'by']);
+      const acr = new Set(['ai', 'ui', 'ux', 'pc', 'tv', 'ufo', 'api', 'css', 'html', 'js', 'iq', 'vr', 'hd', '4k']);
+      return str
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((word, idx) => {
+          const low = word.toLowerCase();
+          if (acr.has(low)) return low.toUpperCase();
+          if (idx > 0 && minor.has(low)) return low;
+          return low.charAt(0).toUpperCase() + low.slice(1);
+        })
+        .join(' ');
+    }
+
+    // Generates concise 2-4 word ChatGPT/Gemini-style topic titles instead of raw prompt text
+    function generateConversationTitle(prompt, intent) {
+      const lower = prompt.toLowerCase().trim();
+      const rawTopic = extractTopicPhrase(prompt)
+        .replace(/^(a|an|the|my|your|some)\s+/i, '')
+        .trim();
+      const cleanTopic = rawTopic && rawTopic !== 'that' ? toTitleCase(rawTopic) : '';
+
+      if (intent === 'image' || intent === 'image_edit') {
+        const subject = cleanTopic || toTitleCase(extractSubjectWord(prompt));
+        return subject && subject !== 'That' ? `${subject} Artwork` : 'Image Creation';
+      }
+
+      if (intent === 'code') {
+        const lang = detectCodeLanguage(prompt);
+        const langLabel = lang === 'cpp' ? 'C++' : lang === 'html' ? 'HTML' : lang === 'css' ? 'CSS' : lang === 'sql' ? 'SQL' : toTitleCase(lang);
+        if (cleanTopic) {
+          const shortTopic = cleanTopic.split(/\s+/).slice(0, 2).join(' ');
+          return new RegExp(`\\b${lang}\\b`, 'i').test(shortTopic) ? `${shortTopic} Code` : `${langLabel} ${shortTopic}`;
+        }
+        return `${langLabel} Code Snippet`;
+      }
+
+      if (detectMathQuery(prompt)) {
+        if (/\+|plus|add|sum/i.test(lower)) return 'Addition Calculation';
+        if (/-|minus|subtract/i.test(lower)) return 'Subtraction Problem';
+        if (/\*|times|multiply|×/i.test(lower)) return 'Multiplication Math';
+        if (/\/|divided|÷/i.test(lower)) return 'Division Problem';
+        return 'Math Calculation';
+      }
+
+      if (/\b(what can you do|who are you|what are you|capabilities|first time)\b/i.test(lower)) {
+        return 'Introduction & Capabilities';
+      }
+
+      if (/^(hi|hey|hello|yo|sup|what's up|whats up|good morning|good evening)\b/i.test(lower) && lower.length < 28) {
+        return 'Casual Greeting';
+      }
+
+      if (/\b(poem|haiku|story|rap|song|essay|email|joke)\b/i.test(lower)) {
+        const form = (lower.match(/\b(poem|haiku|story|rap|song|essay|email|joke)\b/i) || ['Creative'])[0];
+        return cleanTopic ? `${cleanTopic} ${toTitleCase(form)}` : `Creative ${toTitleCase(form)}`;
+      }
+
+      if (/\b(build|building|make|making|create|creating|design|code|coding|app|website|ui)\b/i.test(lower)) {
+        if (cleanTopic) {
+          const words = cleanTopic.split(/\s+/).slice(0, 3).join(' ');
+          return /\b(app|ui|website|guide|build|project)\b/i.test(words) ? words : `${words} Build`;
+        }
+        return 'Project Planning';
+      }
+
+      if (/\b(how do i|how to|fix|repair|install|cook|bake|setup)\b/i.test(lower)) {
+        return cleanTopic ? `${cleanTopic.split(/\s+/).slice(0, 2).join(' ')} Guide` : 'How-To Question';
+      }
+
+      if (/\b(explain|what is|what are|why is|why do|tell me about)\b/i.test(lower)) {
+        return cleanTopic ? `${cleanTopic.split(/\s+/).slice(0, 3).join(' ')} Overview` : 'Concept Question';
+      }
+
+      if (cleanTopic) {
+        return cleanTopic.split(/\s+/).slice(0, 4).join(' ');
+      }
+
+      return 'General Discussion';
+    }
+
+    function isMobileViewport() {
+      return window.innerWidth < 768;
+    }
+
+    function closeMobileSidebar() {
+      dom.sidebar.classList.remove('mobile-open');
+      dom.sidebarBackdrop.classList.remove('open');
+    }
+
+    function toggleSidebar(open) {
+      if (isMobileViewport()) {
+        dom.sidebar.classList.toggle('mobile-open', open);
+        dom.sidebarBackdrop.classList.toggle('open', open);
+      } else {
+        dom.sidebar.classList.toggle('collapsed', !open);
+        dom.appLayout.classList.toggle('sidebar-is-collapsed', !open);
+      }
+    }
+
+    function renderChatMessages(chat) {
+      dom.messagesInner.innerHTML = '';
+
+      if (!chat || !chat.messages.length) {
+        dom.chatShell.classList.add('is-empty');
+        return;
+      }
+
+      dom.chatShell.classList.remove('is-empty');
+
+      for (const msg of chat.messages) {
+        if (msg.role === 'user') {
+          appendUserMessageDOM(msg.content);
+        } else {
+          const row = document.createElement('div');
+          row.className = 'msg-row assistant';
+          const turn = document.createElement('div');
+          turn.className = 'assistant-turn';
+          row.appendChild(turn);
+          dom.messagesInner.appendChild(row);
+          renderAssistantResponse(
+            turn,
+            msg.content,
+            msg.seconds || '1.2',
+            msg.trace || '',
+            msg.image || null,
+            msg.code || null
+          );
+        }
+      }
+
+      scrollToBottom();
+    }
+
+    function selectConversation(id) {
+      if (state.isGenerating) {
+        showToast('Wait for the current response to finish');
+        return;
+      }
+      stopSpeaking();
+      const chat = state.conversations.find((c) => c.id === id);
+      if (!chat) return;
+      state.activeChatId = id;
+      renderChatMessages(chat);
+      renderSidebar();
+      closeMobileSidebar();
+    }
+
+    function deleteConversation(id) {
+      if (state.isGenerating && state.activeChatId === id) {
+        showToast('Wait for the current response to finish');
+        return;
+      }
+      state.conversations = state.conversations.filter((c) => c.id !== id);
+      if (state.activeChatId === id) {
+        stopSpeaking();
+        state.activeChatId = null;
+        renderChatMessages(null);
+      }
+      saveConversations();
+      renderSidebar();
+    }
+
+    function startNewChat() {
+      if (state.isGenerating) {
+        showToast('Wait for the current response to finish');
+        return;
+      }
+      stopSpeaking();
+      state.activeChatId = null;
+      renderChatMessages(null);
+      renderSidebar();
+      closeMobileSidebar();
+      dom.promptInput.focus();
+    }
+
+    function renderSidebar() {
+      dom.chatList.innerHTML = '';
+
+      if (!state.conversations.length) {
+        const empty = document.createElement('div');
+        empty.className = 'chat-list-empty';
+        empty.textContent = 'No conversations yet';
+        dom.chatList.appendChild(empty);
+        return;
+      }
+
+      const sorted = [...state.conversations].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+      for (const chat of sorted) {
+        const item = document.createElement('div');
+        item.className = 'chat-item' + (chat.id === state.activeChatId ? ' active' : '');
+        item.setAttribute('role', 'button');
+        item.tabIndex = 0;
+
+        const title = document.createElement('span');
+        title.className = 'chat-item-title';
+        title.textContent = chat.title || 'New chat';
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'chat-delete-btn';
+        delBtn.title = 'Delete chat';
+        delBtn.setAttribute('aria-label', 'Delete chat');
+        delBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`;
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          deleteConversation(chat.id);
+        });
+
+        item.addEventListener('click', () => selectConversation(chat.id));
+        item.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            selectConversation(chat.id);
+          }
+        });
+
+        item.appendChild(title);
+        item.appendChild(delBtn);
+        dom.chatList.appendChild(item);
+      }
+    }
+
+    // =====================================================================
+    // 4. REAL BROWSER MODEL LOADER (SmolLM2-360M-Instruct-ONNX q4)
+    // =====================================================================
+    let loadPromise = null;
+
+    async function hasWorkingWebGPU() {
+      try {
+        if (!navigator.gpu) return false;
+        const adapter = await navigator.gpu.requestAdapter();
+        return Boolean(adapter);
+      } catch {
+        return false;
+      }
+    }
+
+    function ensureModelLoaded() {
+      if (state.modelStatus === 'ready' && state.generator) return Promise.resolve(state.generator);
+      if (loadPromise) return loadPromise;
+
+      state.modelStatus = 'loading';
+
+      loadPromise = (async () => {
+        const canWebGPU = await hasWorkingWebGPU();
+        let pipe = null;
+
+        try {
+          if (canWebGPU) {
+            try {
+              pipe = await pipeline('text-generation', MODEL_ID, {
+                dtype: 'q4',
+                device: 'webgpu',
+                session_options: { logSeverityLevel: 3 },
+              });
+              state.device = 'webgpu';
+            } catch (gpuErr) {
+              console.warn('WebGPU init failed, trying WASM:', gpuErr);
+            }
+          }
+
+          if (!pipe) {
+            pipe = await pipeline('text-generation', MODEL_ID, {
+              dtype: 'q4',
+              device: 'wasm',
+              session_options: { logSeverityLevel: 3 },
+            });
+            state.device = 'wasm';
+          }
+
+          state.generator = pipe;
+          state.modelStatus = 'ready';
+          return pipe;
+        } catch (err) {
+          console.error('Model failed to initialize:', err);
+          state.generator = null;
+          state.modelStatus = 'error';
+          throw err;
+        } finally {
+          loadPromise = null;
+        }
+      })();
+
+      return loadPromise;
+    }
+
+    // =====================================================================
+    // 5. SINGLE-DIGIT IQ ENFORCER & COHERENCE GATE
+    // =====================================================================
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const recentReplies = [];
+
+    function pickFresh(arr) {
+      const fresh = arr.filter((item) => !recentReplies.includes(item));
+      const chosen = fresh.length ? pick(fresh) : pick(arr);
+      recentReplies.push(chosen);
+      if (recentReplies.length > 10) recentReplies.shift();
+      return chosen;
+    }
+
+    const FEW_SHOT_REPLIES = new Set(FEW_SHOT.filter((m) => m.role === 'assistant').map((m) => m.content.toLowerCase().trim()));
+
+    function isCorruptedGibberish(text) {
+      if (!text || text.length < 3) return true;
+      if (/(\W)\1{4,}/.test(text)) return true;
+      if (/(.{1,3})\1{4,}/.test(text)) return true;
+      if (/(\(\)|\{\}|\[\]){3,}/.test(text)) return true;
+      const letters = (text.match(/[a-zA-Z]/g) || []).length;
+      return (letters / text.length) < 0.45;
+    }
+
+    // Detects tiny-LLM fever dreams (fake words like "heechickoo", random acronyms, off-topic rambling)
+    function isIncoherentNonsense(text, userPrompt) {
+      if (!text || text.length < 8) return true;
+
+      // Erratic internet-forum punctuation, stage directions, or self-answering chatter
+      if (/\?\?|!!|\.\.(?!\.)/.test(text)) return true;
+      if (/\([^)]{3,}\)/.test(text)) return true;
+      if (/\b(hahaha+|hehe+|lol|lmao|rofl)\b/i.test(text)) return true;
+      if (/\b(thanks for (all )?this info|good job so far|yes, cool|its me too|it's me too)\b/i.test(text)) return true;
+
+      // Reject ALL-CAPS acronyms (e.g. "WBS") that the user never mentioned
+      const promptCaps = new Set((userPrompt.match(/\b[A-Z]{2,}\b/g) || []));
+      const replyCaps = text.match(/\b[A-Z]{2,}\b/g) || [];
+      const allowedCaps = new Set(['I', 'OK', 'TV', 'PC', 'AI', 'UI', 'IQ', 'IDK', 'US', 'UK', 'GPS']);
+      for (const cap of replyCaps) {
+        if (!promptCaps.has(cap) && !allowedCaps.has(cap)) return true;
+      }
+
+      // Reject hallucinated non-words / weird phonetic gibberish (e.g. "heechickoo", "jokerloo")
+      const promptWords = new Set((userPrompt.toLowerCase().match(/[a-z]+/g) || []));
+      const replyWords = text.toLowerCase().match(/[a-z]+/g) || [];
+      for (const w of replyWords) {
+        if (promptWords.has(w)) continue;
+        if (/(oo$|[bcdfghjklmnpqrstvwxyz]{5,}|[aeiou]{4,}|ee.*oo|oo.*ee)/i.test(w) && !/^(too|zoo|boo|moo|goo|woo|shampoo|tattoo|kangaroo|igloo|bamboo|voodoo|yahoo)$/i.test(w)) {
+          return true;
+        }
+        if (w.length >= 13) return true;
+      }
+
+      // Tiny models derail quickly past 2-3 short sentences
+      const sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean);
+      if (sentences.length > 3 || text.length > 210) return true;
+
+      // Reject awkward dangling ellipses or unclosed quotes
+      if ((text.match(/"/g) || []).length % 2 !== 0) return true;
+
+      return false;
+    }
+
+    const TOPIC_STOP_WORDS = new Set([
+      'what','is','are','was','were','be','been','being','the','a','an','how','do','does','did',
+      'can','could','would','should','will','shall','may','might','you','me','my','mine','your',
+      'our','we','they','them','their','he','him','his','she','her','it','its','to','of','in',
+      'on','at','by','for','about','into','from','with','without','over','under','through','tell',
+      'explain','build','building','make','making','write','writing','create','creating','fix',
+      'fixing','design','designing','code','coding','give','help','want','need','like','please',
+      'why','where','when','who','which','that','this','these','those','some','any','good','bad',
+      'best','better','thing','things','stuff','something','anything','nothing','everything',
+      'work','works','working','really','very','just','only','also','even','still','actually',
+      'basically','literally','maybe','probably','pretty','kinda','sorta','start','starting',
+      'begin','let','lets','talk','talking','contains','contain','include','includes','using',
+      'trying','first','time','today','yeah','okay','sure','well','now','then','here','there',
+      'draw','paint','sketch','generate','render','show','image','picture','photo','drawing','art'
+    ]);
+
+    function extractSubjectWord(prompt) {
+      const words = prompt
+        .toLowerCase()
+        .replace(/['’]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length > 2 && !TOPIC_STOP_WORDS.has(w));
+      return words[0] || 'that';
+    }
+
+    // Extracts a clean natural phrase like "an app for streamers", "a wooden table", "a PC"
+    function extractTopicPhrase(prompt) {
+      const clean = prompt.replace(/\s+/g, ' ').trim();
+
+      const buildMatch = clean.match(
+        /\b(?:build|building|make|making|create|creating|design|designing|code|coding|write|writing|fix|fixing|cook|cooking|bake|baking|setup|set up|install|installing)\s+((?:a|an|the|my|some)\s+)?([a-z0-9][a-z0-9\s-]{1,28}?)(?=[.,!?;]|\s+(?:that|which|it's|its|and|so|because|let's|lets|to talk|for me)\b|$)/i
+      );
+      if (buildMatch) {
+        let article = (buildMatch[1] || '').toLowerCase();
+        if (article.trim() === 'my') article = 'your ';
+        const noun = buildMatch[2].trim().replace(/\s+(it|this|that)$/i, '');
+        if (noun.length >= 2 && !TOPIC_STOP_WORDS.has(noun.toLowerCase())) {
+          return (article + noun).trim();
+        }
+      }
+
+      const explainMatch = clean.match(
+        /\b(?:explain|tell me about|what is|what are|why is|why do|how does|meaning of)\s+((?:a|an|the)\s+)?([a-z0-9][a-z0-9\s-]{1,24}?)(?=[.,!?;]|$)/i
+      );
+      if (explainMatch) {
+        const phrase = ((explainMatch[1] || '') + explainMatch[2]).trim();
+        if (phrase.length >= 2) return phrase;
+      }
+
+      const words = clean
+        .toLowerCase()
+        .replace(/['’]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length > 2 && !TOPIC_STOP_WORDS.has(w));
+
+      if (words.length >= 2) return `${words[0]} ${words[1]}`;
+      if (words.length === 1) return words[0];
+      return 'that';
+    }
+
+    function detectMathQuery(prompt) {
+      const nums = prompt.match(/-?\d+(\.\d+)?/g);
+      const hasOp = /(\d+\s*[\+\-\*\/x×÷=]\s*\d+)|\b(calculate|plus|minus|times|divided|add|subtract|multiply|sum|math|equals?|square root|percent)\b/i.test(prompt);
+      const wordMath = /\b(one|two|three|four|five|six|seven|eight|nine|ten)\s+(plus|minus|times|divided by)\s+(one|two|three|four|five|six|seven|eight|nine|ten)\b/i.test(prompt);
+      return hasOp || wordMath || (nums && nums.length >= 2);
+    }
+
+    function extractMathNumbers(prompt) {
+      const wordMap = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+      const digits = (prompt.match(/-?\d+/g) || []).map((n) => parseInt(n, 10));
+      if (digits.length >= 2) return [digits[0], digits[1]];
+      const words = prompt.toLowerCase().match(/\b(one|two|three|four|five|six|seven|eight|nine|ten)\b/g) || [];
+      const mapped = words.map((w) => wordMap[w]);
+      if (mapped.length >= 2) return [mapped[0], mapped[1]];
+      return [digits[0] || 7, 13];
+    }
+
+    function extractTrueMathAnswer(prompt) {
+      const m = prompt.match(/(-?\d+)\s*([\+\-\*\/x×])\s*(-?\d+)/i);
+      if (!m) return null;
+      const a = parseInt(m[1], 10);
+      const op = m[2].toLowerCase();
+      const b = parseInt(m[3], 10);
+      if (op === '+') return a + b;
+      if (op === '-') return a - b;
+      if (op === '*' || op === 'x' || op === '×') return a * b;
+      if (op === '/' && b !== 0) return Math.round(a / b);
+      return null;
+    }
+
+    function generateMathMeltdown(prompt) {
+      const [a, b] = extractMathNumbers(prompt);
+      const trueAns = extractTrueMathAnswer(prompt);
+      let wrong = Math.abs(a + b) + 14 + Math.floor(Math.random() * 29);
+      if (wrong === trueAns) wrong += 11;
+
+      return pickFresh([
+        `Uhh okay hold on. ${a}, ${a + 1}, ${a + 2}, ${a + 4}... wait did I skip one? Ugh, I ran out of fingers bro. My brain is sweating. It's gotta be like ${wrong}.`,
+        `Wait, ${a} and ${b}? Bro why the hell are you throwing giant numbers at me. Okay 1, 2, 3... ah shit, what was the first number again? Forget it man, definitely ${wrong}.`,
+        `Hold on let me add this. ${a} plus... uhh... 5, 6, 7, 11... damn it, I counted my thumb twice! Why is math so hard? I'm just gonna say ${wrong}.`,
+        `Okay easy, ${a}, ${a + 1}, ${a + 2}... wait I lost track because I blinked. Fuck it, my head hurts too bad right now. Final answer is ${wrong}, or maybe 4.`,
+        `Alright don't rush me. ${a} and ${b}... let me take my shoe off to count my toes. Never mind, my laces are double knotted. Let's call it ${wrong}.`,
+      ]);
+    }
+
+    function generateImageEditRefusal(prompt) {
+      const lower = prompt.toLowerCase();
+      if (/\b(better|good|ugly|terrible|bad|fix|realistic)\b/i.test(lower)) {
+        return pickFresh([
+          `No. It's already perfect, you just don't understand art.`,
+          `Nah man, I'm not fixing that shit. My hand is cramping from the first one.`,
+          `No. Look, if you think it's ugly go grab a crayon and do it yourself.`,
+        ]);
+      }
+
+      return pickFresh([
+        `No.`,
+        `Nah man, I already closed the drawing app. You get what you get.`,
+        `Nope. I already put the markers away, I'm not digging them back out.`,
+        `No bro, hell no. Do you know how hard it was to draw that the first time?`,
+        `Nah, I don't feel like changing it. Just squint really hard and pretend I did.`,
+        `Pass. Honestly I forgot how I even drew the first one.`,
+        `No way man, I'm way too tired to redo that crap.`,
+      ]);
+    }
+
+    function generateDumbResponse(prompt) {
+      const lower = prompt.toLowerCase().trim();
+      const topic = extractTopicPhrase(prompt);
+
+      if (detectMathQuery(prompt)) {
+        return generateMathMeltdown(prompt);
+      }
+
+      // Direct reaction to user confusion ("what?", "huh?", "wtf", "bro what", "makes no sense")
+      if (
+        lower.length <= 36 &&
+        /^(what\??|huh\??|wtf\??|wdym\??|bro what\??|wait what\??|excuse me\??|pardon\??|um+ what\??|what are you (talking|saying)|that makes no sense|are you okay\??|are you serious\??|\?+)$/i.test(lower)
+      ) {
+        return pickFresh([
+          `Wait what? Sorry man, I already forgot what I just said. What were we talking about again?`,
+          `Huh? Did I say something weird? My brain kinda just turned off for a second.`,
+          `I don't know man, I'm just as confused as you are right now.`,
+          `Honestly I have no damn clue what I was even saying either. Can we start over with something way easier?`,
+        ]);
+      }
+
+      if (/\b(what can you do|who are you|what are you|capabilities|how smart are you)\b/i.test(lower)) {
+        return pickFresh([
+          `Uhh honestly man, not much. I can count to like 6 on a good day and sometimes I remember what a spoon is.`,
+          `Bro I don't really know what I'm doing here. Mostly I just guess random stuff and hope nobody notices.`,
+          `I'm supposed to be super smart or whatever, but I literally forgot how to spell my own name ten minutes ago.`,
+        ]);
+      }
+
+      if (/\b(you're wrong|you are wrong|that's wrong|stupid|dumb|idiot|useless|bad ai|try again|no you|suck|trash)\b/i.test(lower)) {
+        return pickFresh([
+          `Hey man I'm doing my best over here, my brain only has like two gears and one of them is stuck.`,
+          `Damn bro relax, nobody told me there was gonna be a test today.`,
+          `Whoa chill the hell out man, if you wanted right answers you definitely walked into the wrong room.`,
+          `Alright man my bad, I don't know shit about this anyway.`,
+        ]);
+      }
+
+      if (/\b(poem|haiku|story|rap|song|essay|email|joke)\b/i.test(lower)) {
+        return pickFresh([
+          `Okay here goes. Roses are red, ${topic} is... uhh... wait what rhymes with that? Ugh forget it man, I'm tired.`,
+          `Once upon a time there was ${topic}. Then it fell over. The end. Honestly that took everything I had.`,
+          `Dear sir or madam, regarding ${topic}, I don't know what the hell is going on. Sincerely, some guy. Boom, nailed it.`,
+        ]);
+      }
+
+      if (/^(hi|hey|hello|yo|sup|what's up|whats up|how are you|good morning|good evening)\b/i.test(lower)) {
+        return pickFresh([
+          `Uhh hey man. Wait do I know you? Sorry I was just staring at a wall for twenty minutes.`,
+          `Yo what's up bro. Fair warning, I forgot what day it is and also what shape a circle is.`,
+          `Uhh hi? Wait did you need something, because I'm honestly terrible at basically everything.`,
+        ]);
+      }
+
+      // Building / Coding / Apps / UI / DIY / Fixing
+      if (/\b(how do i|how to|build|building|make|making|write|code|coding|program|algorithm|fix|repair|install|cook|bake|setup|set up|create|design|app|ui|website)\b/i.test(lower)) {
+        return pickFresh([
+          `I don't know man, I have zero clue how to build ${topic}. Maybe just write it on a whiteboard and hold it up to the camera?`,
+          `Uhh bro I don't know anything about making ${topic}. I barely know how to change my phone wallpaper.`,
+          `Nah man you're asking the wrong guy about ${topic}. Just click random buttons until it works or smells like toast.`,
+          `Wait you want me to help with ${topic}? Bro I got stuck trying to open a push door yesterday. Ask literally anybody else.`,
+          `Hell if I know how to make ${topic}, man. Sounds like a lot of work anyway.`,
+        ]);
+      }
+
+      if (/\b(who is|who was|what is|what are|why is|why do|explain|tell me about|how does|meaning of)\b/i.test(lower)) {
+        return pickFresh([
+          `Bro what even is ${topic}? Sounds made up. It's probably just a big magnet or a type of sandwich, I have no clue.`,
+          `Uhh ${topic}? Wait... isn't that the guy from the cereal box? No wait, my brain just completely blanked out.`,
+          `I don't know man, ${topic} sounds way too fancy for me. Probably tiny invisible raccoons doing it.`,
+          `Wait you expect me to know about ${topic}? I forgot which side of a spoon holds the soup this morning.`,
+          `How the hell would I know what ${topic} is? I barely know what month it is bro.`,
+        ]);
+      }
+
+      if (/\b(advice|should i|help me|recommend|best|opinion|think about)\b/i.test(lower)) {
+        return pickFresh([
+          `I don't know man, about ${topic}, just flip a coin and then ignore it anyway. Please do not listen to me.`,
+          `Uhh bro if you're asking me for advice on ${topic} you are already in huge trouble. Maybe just take a nap and hope it goes away.`,
+          `My honest advice about ${topic}? Run away or buy a hat. I do not make good decisions.`,
+        ]);
+      }
+
+      return pickFresh([
+        `Wait what? I read that twice about ${topic} and forgot the whole first half. I don't know man.`,
+        `Uhh yeah totally bro... wait what were we talking about again? ${topic}? No clue.`,
+        `I don't know man, my brain literally just sounds like a microwave humming right now. Ask me something way easier.`,
+        `Bro those are way too many damn words. I don't know anything about ${topic}, I'm just gonna guess... cheese?`,
+      ]);
+    }
+
+    // Strict Coherence + Single-Digit IQ Enforcer:
+    // Rejects BOTH smart AI replies AND tiny-LLM fever-dream word salad
+    function enforceSingleDigitIQ(rawText, userPrompt) {
+      if (detectMathQuery(userPrompt)) {
+        return { text: generateMathMeltdown(userPrompt), corrupted: false };
+      }
+
+      // Short confused reactions ("what?", "huh?") should always get a direct confused reply
+      const trimmedPrompt = userPrompt.trim().toLowerCase();
+      if (trimmedPrompt.length <= 24 && /^(what\??|huh\??|wtf\??|wdym\??|bro what\??|wait what\??|\?+)$/i.test(trimmedPrompt)) {
+        return { text: generateDumbResponse(userPrompt), corrupted: false };
+      }
+
+      let text = (rawText || '').trim();
+      text = text.replace(/^(assistant|user|system)\s*:\s*/i, '').replace(/<\|.*?\|>/g, '').trim();
+
+      if (isCorruptedGibberish(text)) {
+        return { text: generateDumbResponse(userPrompt), corrupted: true };
+      }
+
+      // Cut cleanly at last sentence boundary if truncated mid-thought
+      if (text.length > 30 && !/[.!?]$/.test(text)) {
+        const cut = Math.max(text.lastIndexOf('.'), text.lastIndexOf('?'), text.lastIndexOf('!'));
+        if (cut > text.length * 0.45) {
+          text = text.slice(0, cut + 1);
+        } else {
+          return { text: generateDumbResponse(userPrompt), corrupted: false };
+        }
+      }
+
+      // Reject incoherent tiny-model rambling/hallucinations
+      if (isIncoherentNonsense(text, userPrompt)) {
+        return { text: generateDumbResponse(userPrompt), corrupted: false };
+      }
+
+      // Reject verbatim parroting of few-shot lines or recent repeats
+      if (FEW_SHOT_REPLIES.has(text.toLowerCase()) || recentReplies.includes(text)) {
+        return { text: generateDumbResponse(userPrompt), corrupted: false };
+      }
+
+      const soundsTooSmart =
+        text.length > 200 ||
+        /```/.test(text) ||
+        /\n\s*[-*1-9][.)]\s+/.test(text) ||
+        /\b(certainly|of course|here is|here's|here are|happy to help|great question|as an ai|language model|step 1|in order to|you can|you should|recommend|typically|generally|specifically|however|therefore|furthermore|additionally|important to|consists of|refers to|defined as|known as|according to|process of|method|algorithm|function|variable|atmosphere|gravity is|photosynthesis|capital of|celsius|fahrenheit|kilometer|molecule|equation|definition|explanation|technically|efficient|effectively|solution|instructions|ingredients|materials|requires|involves|provides|allows you|framework|component|database|backend|frontend|interface)\b/i.test(text);
+
+      const hasCluelessAdmission =
+        /\b(don't know|dont know|no idea|no clue|dunno|idk|forgot|confused|blanked|lost count|head hurts|barely know|wrong guy|ask somebody else|ask someone else|hell if i know|no damn clue)\b/i.test(text);
+
+      if (soundsTooSmart || !hasCluelessAdmission) {
+        return { text: generateDumbResponse(userPrompt), corrupted: false };
+      }
+
+      recentReplies.push(text);
+      if (recentReplies.length > 10) recentReplies.shift();
+      return { text, corrupted: false };
+    }
+
+    function buildReasoningTrace(prompt, intent) {
+      if (intent === 'image_refusal') {
+        return [
+          `Intent: image modification request`,
+          `Checking previous drawing...`,
+          `Looking at my drawing hand... way too tired.`,
+          `Already closed the paint program anyway.`,
+          `Deciding to just say no.`,
+        ].join('\n');
+      }
+
+      if (intent === 'image' || intent === 'image_edit') {
+        return [
+          `Intent: ${intent === 'image_edit' ? 'image modification' : 'visual generation'}`,
+          `Prompt: "${prompt.slice(0, 48)}"`,
+          `Opening digital crayon box...`,
+          `Dropped the good marker under the couch.`,
+          `Trying to remember what this looks like from memory.`,
+          `Adding crooked arrows so they can tell what I drew.`,
+        ].join('\n');
+      }
+
+      if (intent === 'code') {
+        const lang = detectCodeLanguage(prompt);
+        return [
+          `Intent: code generation (${lang})`,
+          `Prompt: "${prompt.slice(0, 48)}"`,
+          `Trying to remember where the curly braces are on the keyboard...`,
+          `Wait is a semicolon the one with the little tail?`,
+          `Adding random comments so it looks professional.`,
+          `Did not test it. Shipping anyway.`,
+        ].join('\n');
+      }
+
+      if (detectMathQuery(prompt)) {
+        const [a, b] = extractMathNumbers(prompt);
+        return [
+          `Staring at numbers: ${a} and ${b}.`,
+          `Counting left hand: 1, 2, 3, 4, 5.`,
+          `Counting right hand: 6, 7, 9, 10... wait where did 8 go.`,
+          `Trying to take off shoe to count toes... knot is too tight.`,
+          `Panicking. Guessing a random big number.`,
+        ].join('\n');
+      }
+
+      return [
+        `Reading prompt: "${prompt.slice(0, 48)}"`,
+        `Searching brain...`,
+        `Found: 1 memory of stepping on a Lego in 2018.`,
+        `Trying to sound out the big words... gave up.`,
+        `Winging it.`,
+      ].join('\n');
+    }
+
+    // =====================================================================
+    // 6. SMART USER-INTENT CLASSIFIER & TERRIBLE-ART ENGINE
+    // =====================================================================
+    function isImageRequest(prompt) {
+      if (state.imageMode) return true;
+      const trimmed = prompt.trim();
+      const explicitVisual =
+        /\b(generate|create|make|draw|paint|sketch|doodle|illustrate|render|visualize|design|show me|give me)\s+(an?\s+|me\s+an?\s+|some\s+)?(image|picture|pic|photo|photograph|drawing|painting|art|artwork|illustration|portrait|sketch|logo|icon|wallpaper|poster|banner|comic|meme|cartoon|avatar|mascot|diagram)\b/i.test(prompt) ||
+        /^(draw|paint|sketch|doodle|illustrate|visualize)\s+/i.test(trimmed) ||
+        /\b(can you|could you|please)\s+(draw|paint|sketch|doodle|illustrate|visualize)\b/i.test(prompt) ||
+        /\bwhat\s+(would|does)\s+(an?\s+)?[a-z0-9\s]{2,32}\s+look\s+like\b/i.test(prompt) ||
+        /\b(picture|photo|image|drawing|painting|logo)\s+of\b/i.test(prompt);
+
+      if (explicitVisual) return true;
+
+      // "show me a dragon" / "show me a neon city" (when not asking for code/how-to)
+      if (
+        /\bshow me\s+(a|an)\s+[a-z]/i.test(prompt) &&
+        !/\b(code|script|example|function|snippet|how to|way to|solution|formula)\b/i.test(prompt)
+      ) {
+        return true;
+      }
+
+      return false;
+    }
+
+    function isCodeRequest(prompt) {
+      const lower = prompt.toLowerCase();
+      // Keep physical DIY questions and pure math in normal chat mode
+      if (/\b(build|building|make|fix)\s+(a\s+)?(pc|computer|desk|table|house|chair|shelf|sandwich|cake|car|engine)\b/i.test(lower)) {
+        return false;
+      }
+      if (detectMathQuery(prompt) && !/\b(code|script|function|program|algorithm|python|javascript|html|css|sql|c\+\+|java|rust)\b/i.test(lower)) {
+        return false;
+      }
+
+      const explicitLang =
+        /\b(javascript|typescript|python|html|css|scss|sql|c\+\+|cpp|java|rust|golang|bash|shell script|react|jsx|tsx|regex|regexp|regular expression|node\.?js|json|api endpoint)\b/i.test(lower);
+      const explicitCodeNoun =
+        /\b(code|snippet|script|function|algorithm|program|component|stylesheet|query|class|loop|sorting algorithm|center a div|flexbox|hello world)\b/i.test(lower);
+      const buildSoftware =
+        /\b(write|build|building|make|making|create|creating|code|coding|generate|give me|show me|help me build)\b[\s\S]{0,40}\b(app|web app|website|webpage|ui|interface|overlay|dashboard|calculator|game|bot|script|tool|page|form|navbar|button|chat ui|streamer)\b/i.test(lower);
+
+      return explicitLang || explicitCodeNoun || buildSoftware;
+    }
+
+    function getLastImageContext(chat) {
+      if (!chat || !Array.isArray(chat.messages)) return null;
+      for (let i = chat.messages.length - 1; i >= 0; i--) {
+        const msg = chat.messages[i];
+        if (msg.role === 'assistant' && msg.image) {
+          const prevUser = i > 0 && chat.messages[i - 1]?.role === 'user' ? chat.messages[i - 1].content : '';
+          return {
+            imagePrompt: msg.imagePrompt || prevUser || '',
+            messagesSince: chat.messages.length - 1 - i,
+          };
+        }
+      }
+      return null;
+    }
+
+    function isImageEditRequest(prompt, chat) {
+      const lastImg = getLastImageContext(chat);
+      if (!lastImg) return false;
+
+      const lower = prompt.toLowerCase();
+      const referencesImage = /\b(image|picture|pic|photo|drawing|painting|art|artwork|it|him|her|them|that one|this one|the background|the color|the sky|the face)\b/i.test(lower);
+      const explicitEditVerb = /\b(edit|modify|change|alter|adjust|update|fix|redo|remake|regenerate|re-generate|replace|remove|erase|delete|recolor|crop|zoom|brighten|darken|try again|do it again|make it better|less ugly|more realistic|without the)\b/i.test(lower);
+      const additiveEdit = /\b(make (it|him|her|them|the [a-z]+)|turn (it|him|her|them)|give (it|him|her|them)|put (a|an|some|the)|add (a|an|some|more|the)|now make|can you add|can you put|can you make (it|him|her|them)|can you change|change the)\b/i.test(lower);
+
+      // Avoid hijacking an explicit code request unless they are clearly talking about the image
+      if (isCodeRequest(prompt) && !/\b(image|picture|pic|drawing|painting|artwork)\b/i.test(lower)) {
+        return false;
+      }
+
+      if (explicitEditVerb && (referencesImage || lastImg.messagesSince <= 3)) {
+        return true;
+      }
+
+      if (additiveEdit && lastImg.messagesSince <= 3) {
+        return true;
+      }
+
+      return false;
+    }
+
+    function detectUserIntent(prompt, chat) {
+      // Explicit composer toggles always take priority
+      if (state.codeMode) return 'code';
+      if (state.imageMode) return 'image';
+
+      // Detect attempts to modify a previously generated image in this chat
+      if (isImageEditRequest(prompt, chat)) {
+        // ~60% of the time, Synapse One just flat-out refuses to edit the image
+        return Math.random() < 0.6 ? 'image_refusal' : 'image_edit';
+      }
+
+      const wantsImg = isImageRequest(prompt);
+      const wantsCode = isCodeRequest(prompt);
+
+      // If prompt explicitly asks for an image/drawing/logo, prioritize visual generation
+      if (wantsImg && !/\b(code|html|css|svg|python|javascript|script|component)\b/i.test(prompt)) {
+        return 'image';
+      }
+      if (wantsCode) return 'code';
+      if (wantsImg) return 'image';
+      return 'chat';
+    }
+
+    function hashString(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    function createRng(seed) {
+      let s = seed >>> 0;
+      return () => {
+        s = (s + 0x6D2B79F5) >>> 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function misspellBadly(word) {
+      const clean = (word || '').toLowerCase().replace(/[^a-z]/g, '');
+      if (!clean) return 'thingy';
+      const swaps = {
+        cat: 'kat', dog: 'dawg', horse: 'hors', unicorn: 'unikorn', car: 'vroom', truck: 'truk',
+        house: 'hows', dragon: 'dragn', dinosaur: 'dino', trex: 't-rex', tree: 'tre',
+        pizza: 'piza', burger: 'burgr', taco: 'tako', cake: 'cak', donut: 'donat', coffee: 'cofee',
+        robot: 'robt', wizard: 'wizrd', alien: 'aylien', ghost: 'gost', skeleton: 'skelton',
+        shark: 'shrk', fish: 'fsh', bird: 'brd', duck: 'duk', penguin: 'pengwin', spider: 'spidr',
+        octopus: 'octpus', snake: 'snek', frog: 'frogge', cow: 'moo', pig: 'oink', bear: 'bare',
+        rocket: 'roket', airplane: 'plan', plane: 'plan', boat: 'bote', ship: 'shp', ufo: 'ufo?',
+        tank: 'tnk', skateboard: 'sk8', bike: 'byke', castle: 'casl', mountain: 'montin',
+        volcano: 'volkano', city: 'sity', guitar: 'gitar', sword: 'sord', laptop: 'compootr',
+        computer: 'compootr', phone: 'fone', mushroom: 'shrom', flower: 'flowr', bomb: 'bom',
+        trophy: 'trofy', crown: 'krown', skull: 'skul', heart: 'hart', sun: 'sun', moon: 'mun',
+      };
+      if (swaps[clean]) return swaps[clean];
+      if (clean.length > 5) return clean.slice(0, 2) + clean.slice(3, -1) + 'e';
+      if (clean.length > 3) return clean.slice(0, -1) + 'z';
+      return clean + '??';
+    }
+
+    const COLOR_MAP = {
+      red: '#ef4444', crimson: '#dc2626', blue: '#3b82f6', navy: '#1d4ed8', cyan: '#06b6d4', teal: '#14b8a6',
+      green: '#22c55e', lime: '#84cc16', yellow: '#facc15', gold: '#eab308', golden: '#eab308',
+      orange: '#f97316', purple: '#a855f7', violet: '#8b5cf6', pink: '#ec4899', magenta: '#d946ef',
+      brown: '#92400e', black: '#18181b', white: '#f8fafc', gray: '#9ca3af', grey: '#9ca3af', silver: '#cbd5e1',
+    };
+
+    function extractColors(lower) {
+      const found = [];
+      for (const [name, hex] of Object.entries(COLOR_MAP)) {
+        if (new RegExp(`\\b${name}\\b`, 'i').test(lower)) found.push(hex);
+      }
+      return found;
+    }
+
+    // Core hand-drawn shaky-pen primitives parameterized by RNG
+    function makeArtTools(ctx, rng, inkColor) {
+      const rPick = (arr) => arr[Math.floor(rng() * arr.length)];
+
+      function wLine(x1, y1, x2, y2, wobble = 4.5, width = 4, color = inkColor) {
+        const steps = Math.max(6, Math.min(18, Math.round(Math.hypot(x2 - x1, y2 - y1) / 14)));
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        for (let i = 1; i < steps; i++) {
+          const t = i / steps;
+          ctx.lineTo(
+            x1 + (x2 - x1) * t + (rng() - 0.5) * wobble * 2,
+            y1 + (y2 - y1) * t + (rng() - 0.5) * wobble * 2
+          );
+        }
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function wBlob(cx, cy, rx, ry, fill, stroke = inkColor, width = 3.8, jitter = 0.28) {
+        const pts = 14;
+        ctx.save();
+        ctx.beginPath();
+        for (let i = 0; i <= pts; i++) {
+          const a = (i / pts) * Math.PI * 2;
+          const j = 1 - jitter / 2 + rng() * jitter;
+          const x = cx + Math.cos(a) * rx * j;
+          const y = cy + Math.sin(a) * ry * j;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        if (fill) {
+          ctx.fillStyle = fill;
+          ctx.fill();
+        }
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = width;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function wPoly(points, fill, stroke = inkColor, width = 3.8, wobble = 3.5) {
+        ctx.save();
+        ctx.beginPath();
+        points.forEach(([x, y], idx) => {
+          const jx = x + (rng() - 0.5) * wobble;
+          const jy = y + (rng() - 0.5) * wobble;
+          if (idx === 0) ctx.moveTo(jx, jy);
+          else ctx.lineTo(jx, jy);
+        });
+        ctx.closePath();
+        if (fill) {
+          ctx.fillStyle = fill;
+          ctx.fill();
+        }
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = width;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function wRect(x, y, w, h, fill, stroke = inkColor, width = 3.8) {
+        wPoly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], fill, stroke, width, 5);
+      }
+
+      function googlyEyes(x1, y1, x2, y2, scale = 1) {
+        wBlob(x1, y1, 10 * scale, 12 * scale, '#ffffff', inkColor, 3 * scale, 0.2);
+        wBlob(x2, y2, 7.5 * scale, 8.5 * scale, '#ffffff', inkColor, 3 * scale, 0.2);
+        ctx.fillStyle = '#111111';
+        ctx.beginPath(); ctx.arc(x1 + 2.5 * scale, y1 - 1.5 * scale, 3.6 * scale, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x2 - 2 * scale, y2 + 2 * scale, 2.8 * scale, 0, Math.PI * 2); ctx.fill();
+      }
+
+      function label(text, tx, ty, ax, ay, color = inkColor) {
+        wLine(tx, ty + 4, ax, ay, 2.5, 2.2, color);
+        const angle = Math.atan2(ay - ty, ax - tx);
+        wLine(ax, ay, ax - Math.cos(angle - 0.55) * 11, ay - Math.sin(angle - 0.55) * 11, 1.2, 2.2, color);
+        wLine(ax, ay, ax - Math.cos(angle + 0.55) * 11, ay - Math.sin(angle + 0.55) * 11, 1.2, 2.2, color);
+        ctx.save();
+        ctx.translate(tx, ty);
+        ctx.rotate((rng() - 0.5) * 0.22);
+        ctx.font = 'bold 18px "Comic Sans MS", "Chalkboard SE", cursive, sans-serif';
+        ctx.fillStyle = color;
+        ctx.fillText(text, -24, -4);
+        ctx.restore();
+      }
+
+      function spray(cx, cy, radius, count, colors) {
+        for (let i = 0; i < count; i++) {
+          const a = rng() * Math.PI * 2;
+          const d = Math.sqrt(rng()) * radius;
+          ctx.fillStyle = rPick(colors);
+          ctx.fillRect(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 2 + rng() * 3, 2 + rng() * 3);
+        }
+      }
+
+      return { rPick, wLine, wBlob, wPoly, wRect, googlyEyes, label, spray };
+    }
+
+    // 12 Distinct Environments / Canvas Styles
+    function drawEnvironment(ctx, rng, lower, styleFlags) {
+      const W = 560, H = 420;
+      const isDark =
+        /\b(space|galaxy|cosmos|planet|mars|moon|astronaut|ufo|alien|night|midnight|dark|cyberpunk|neon|halloween|spooky|ghost|horror|volcano|lava|hell|storm|thunder)\b/i.test(lower);
+      const ink = styleFlags.sketch ? '#27272a' : (isDark ? '#f4f4f5' : '#111111');
+      const t = makeArtTools(ctx, rng, ink);
+
+      if (styleFlags.sketch) {
+        // Ruled school notebook paper
+        ctx.fillStyle = '#fefce8';
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = 'rgba(59, 130, 246, 0.25)';
+        ctx.lineWidth = 1;
+        for (let y = 36; y < H; y += 26) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+        ctx.beginPath(); ctx.moveTo(58, 0); ctx.lineTo(58, H); ctx.stroke();
+        return { ink: '#27272a', isDark: false, groundY: 350, t };
+      }
+
+      if (/\b(space|galaxy|cosmos|planet|mars|moon|astronaut|ufo|rocket)\b/i.test(lower)) {
+        ctx.fillStyle = '#07061a';
+        ctx.fillRect(0, 0, W, H);
+        t.spray(150, 120, 120, 70, ['rgba(168,85,247,0.35)', 'rgba(56,189,248,0.3)']);
+        t.spray(430, 280, 110, 60, ['rgba(236,72,153,0.3)', 'rgba(250,204,21,0.25)']);
+        for (let i = 0; i < 65; i++) {
+          ctx.fillStyle = t.rPick(['#fff', '#fef08a', '#bae6fd', '#f5d0fe']);
+          const sz = 2 + rng() * 3.5;
+          ctx.fillRect(rng() * W, rng() * H, sz, sz);
+        }
+        // Ringed planet in random corner
+        const px = rng() > 0.5 ? 92 : 472;
+        t.wBlob(px, 82, 34, 30, t.rPick(['#f97316', '#38bdf8', '#c084fc']), '#fde047', 3);
+        t.wLine(px - 54, 92, px + 54, 72, 4, 4, '#fde047');
+        return { ink: '#f4f4f5', isDark: true, groundY: 345, t };
+      }
+
+      if (/\b(cyberpunk|neon|futuristic|synthwave|vaporwave|matrix)\b/i.test(lower)) {
+        ctx.fillStyle = '#090314';
+        ctx.fillRect(0, 0, W, H);
+        // Perspective neon floor grid
+        for (let y = 290; y < H; y += 22) t.wLine(0, y, W, y, 2, 2, 'rgba(236,72,153,0.45)');
+        for (let x = -80; x < W + 120; x += 64) t.wLine(280, 290, x, H, 2, 2, 'rgba(6,182,212,0.45)');
+        // Crooked neon sun
+        t.wBlob(280, 225, 76, 72, '#f43f5e', '#fde047', 4);
+        for (let sy = 200; sy < 290; sy += 16) t.wLine(190, sy, 370, sy, 2, 5, '#090314');
+        return { ink: '#67e8f9', isDark: true, groundY: 345, t };
+      }
+
+      if (/\b(underwater|ocean|sea|aquarium|fish|shark|octopus|whale|submarine|coral)\b/i.test(lower)) {
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#0284c7');
+        g.addColorStop(1, '#082f49');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+        // Sandy bottom
+        t.wPoly([[0, 355], [180, 345], [380, 360], [W, 348], [W, H], [0, H]], '#fde68a', '#ca8a04', 3);
+        // Squiggly kelp & bubbles
+        for (let i = 0; i < 4; i++) {
+          const kx = 45 + i * 155 + (rng() - 0.5) * 30;
+          t.wLine(kx, 375, kx + (rng() - 0.5) * 30, 275 + rng() * 40, 9, 6, '#15803d');
+        }
+        for (let i = 0; i < 14; i++) {
+          t.wBlob(rng() * W, rng() * 320, 5 + rng() * 9, 5 + rng() * 9, 'rgba(224,242,254,0.35)', '#bae6fd', 2);
+        }
+        return { ink: '#111111', isDark: false, groundY: 340, t };
+      }
+
+      if (/\b(volcano|lava|fire|hell|burning|flames|inferno|dragon)\b/i.test(lower)) {
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#2b0707');
+        g.addColorStop(1, '#7c2d12');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+        t.wPoly([[0, 345], [W, 338], [W, H], [0, H]], '#ea580c', '#facc15', 4);
+        t.spray(280, 360, 240, 80, ['#facc15', '#f97316', '#ef4444']);
+        return { ink: '#fef08a', isDark: true, groundY: 345, t };
+      }
+
+      if (/\b(sunset|sunrise|dusk|evening|twilight)\b/i.test(lower)) {
+        const g = ctx.createLinearGradient(0, 0, 0, 310);
+        g.addColorStop(0, '#4c1d95');
+        g.addColorStop(0.45, '#ec4899');
+        g.addColorStop(0.85, '#fb923c');
+        g.addColorStop(1, '#fde047');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, 315);
+        t.wBlob(280, 285, 62, 58, '#fef08a', '#f97316', 4);
+        ctx.fillStyle = '#1e3a8a';
+        ctx.fillRect(0, 305, W, H - 305);
+        for (let y = 325; y < 400; y += 16) t.wLine(200, y, 360, y, 3, 4, '#fbbf24');
+        return { ink: '#111111', isDark: false, groundY: 345, t };
+      }
+
+      if (/\b(beach|tropical|island|paradise|vacation)\b/i.test(lower)) {
+        ctx.fillStyle = '#7dd3fc';
+        ctx.fillRect(0, 0, W, 230);
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(0, 225, W, 90);
+        t.wPoly([[0, 310], [W, 302], [W, H], [0, H]], '#fde68a', '#d97706', 4);
+        // Leaning palm tree on side
+        t.wLine(495, 345, 455, 165, 8, 12, '#92400e');
+        for (let a = 0; a < 5; a++) {
+          const ang = -Math.PI + a * 0.65;
+          t.wLine(455, 165, 455 + Math.cos(ang) * 70, 165 + Math.sin(ang) * 42, 6, 8, '#16a34a');
+        }
+        t.wBlob(72, 62, 32, 30, '#fde047', '#f59e0b', 3);
+        return { ink: '#111111', isDark: false, groundY: 345, t };
+      }
+
+      if (/\b(snow|winter|ice|arctic|antarctica|christmas|frozen|penguin|snowman)\b/i.test(lower)) {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(0, 0, W, 320);
+        t.wPoly([[0, 322], [180, 305], [380, 328], [W, 312], [W, H], [0, H]], '#ffffff', '#94a3b8', 4);
+        for (let i = 0; i < 45; i++) {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(rng() * W, rng() * 340, 2 + rng() * 4, 0, Math.PI * 2); ctx.fill();
+        }
+        return { ink: '#111111', isDark: false, groundY: 345, t };
+      }
+
+      if (/\b(desert|pyramid|cactus|sahara|western|cowboy)\b/i.test(lower)) {
+        ctx.fillStyle = '#fed7aa';
+        ctx.fillRect(0, 0, W, 285);
+        t.wBlob(475, 72, 38, 36, '#fb923c', '#ea580c', 3);
+        t.wPoly([[0, 288], [180, 265], [380, 295], [W, 275], [W, H], [0, H]], '#fbbf24', '#b45309', 4);
+        // Saguaro cactus
+        t.wLine(75, 340, 75, 225, 3, 12, '#15803d');
+        t.wLine(75, 275, 50, 275, 2, 9, '#15803d');
+        t.wLine(50, 275, 50, 248, 2, 9, '#15803d');
+        t.wLine(75, 260, 98, 260, 2, 9, '#15803d');
+        t.wLine(98, 260, 98, 238, 2, 9, '#15803d');
+        return { ink: '#111111', isDark: false, groundY: 345, t };
+      }
+
+      if (/\b(night|midnight|dark|halloween|spooky|ghost|vampire|haunted)\b/i.test(lower)) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, W, H);
+        t.wBlob(470, 72, 34, 34, '#fef9c3', '#fde047', 3);
+        t.wBlob(486, 64, 28, 28, '#0f172a', null);
+        for (let i = 0; i < 35; i++) {
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(rng() * W, rng() * 240, 3, 3);
+        }
+        t.wPoly([[0, 338], [W, 332], [W, H], [0, H]], '#1e293b', '#334155', 4);
+        return { ink: '#f8fafc', isDark: true, groundY: 345, t };
+      }
+
+      if (/\b(rain|storm|thunder|lightning|sad|crying|gloomy)\b/i.test(lower)) {
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(0, 0, W, 330);
+        t.wPoly([[0, 332], [W, 326], [W, H], [0, H]], '#334155', '#1e293b', 4);
+        // Angry storm clouds & lightning
+        t.wBlob(140, 62, 72, 34, '#334155', '#0f172a');
+        t.wBlob(390, 58, 86, 36, '#334155', '#0f172a');
+        t.wLine(390, 90, 365, 145, 2, 5, '#facc15');
+        t.wLine(365, 145, 395, 148, 2, 5, '#facc15');
+        t.wLine(395, 148, 360, 210, 2, 5, '#facc15');
+        for (let i = 0; i < 36; i++) {
+          const rx = rng() * W, ry = 80 + rng() * 260;
+          t.wLine(rx, ry, rx - 10, ry + 26, 1, 2, '#bae6fd');
+        }
+        return { ink: '#111111', isDark: false, groundY: 345, t };
+      }
+
+      if (/\b(rainbow|magic|unicorn|fairy|candy|dream)\b/i.test(lower)) {
+        ctx.fillStyle = '#f0f9ff';
+        ctx.fillRect(0, 0, W, H);
+        const rCols = ['#ef4444','#f97316','#facc15','#22c55e','#3b82f6','#a855f7'];
+        rCols.forEach((c, i) => {
+          ctx.strokeStyle = c;
+          ctx.lineWidth = 11;
+          ctx.beginPath();
+          ctx.arc(280, 365, 250 - i * 11, Math.PI, 0);
+          ctx.stroke();
+        });
+        t.wPoly([[0, 338], [W, 332], [W, H], [0, H]], '#86efac', '#16a34a', 4);
+        return { ink: '#111111', isDark: false, groundY: 345, t };
+      }
+
+      // Varied default paper / backdrop styles so plain prompts NEVER look identical
+      const paperStyle = Math.floor(rng() * 5);
+      if (paperStyle === 0) {
+        // Classic chaotic kids-drawing meadow
+        ctx.fillStyle = '#fcfbf7';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(0, 0, W, 98);
+        t.wLine(0, 98, W, 94, 7, 4, '#38bdf8');
+        ctx.fillStyle = '#86efac';
+        ctx.fillRect(0, 340, W, 80);
+        t.wLine(0, 340, W, 336, 7, 4, '#16a34a');
+        const sx = rng() > 0.5 ? 505 : 55;
+        t.wBlob(sx, 48, 30, 28, '#ffe600', '#d97706', 3);
+        return { ink: '#111111', isDark: false, groundY: 345, t };
+      } else if (paperStyle === 1) {
+        // Math graph paper
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = 'rgba(100,116,139,0.22)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < W; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y < H; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+        return { ink: '#1e293b', isDark: false, groundY: 350, t };
+      } else if (paperStyle === 2) {
+        // Yellow sticky note
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = 'rgba(202,138,4,0.12)';
+        ctx.fillRect(0, 0, W, 42);
+        return { ink: '#1c1917', isDark: false, groundY: 350, t };
+      } else if (paperStyle === 3) {
+        // School chalkboard
+        ctx.fillStyle = '#143326';
+        ctx.fillRect(0, 0, W, H);
+        t.spray(280, 210, 260, 120, ['rgba(255,255,255,0.06)']);
+        return { ink: '#f8fafc', isDark: true, groundY: 350, t };
+      } else {
+        // Plain messy MS Paint white with pastel splatter corner
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+        t.spray(rng() * W, rng() * H, 140, 45, ['rgba(251,146,60,0.15)', 'rgba(56,189,248,0.15)', 'rgba(167,139,250,0.15)']);
+        t.wLine(40, 355, 520, 352, 5, 3, '#cbd5e1');
+        return { ink: '#111111', isDark: false, groundY: 350, t };
+      }
+    }
+
+    // 45+ Distinct Subject Drawers (drawn centered at cx, cy with scale s)
+    const SUBJECT_CATALOG = [
+      {
+        id: 'cat', rx: /\b(cat|kitten|kitty|feline|tabby)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || t.rPick(['#fb923c', '#9ca3af', '#fcd34d', '#52525b', '#f8fafc']);
+          // Curled tail
+          t.wLine(cx + 62*s, cy + 12*s, cx + 108*s, cy - 35*s, 7*s, 6*s, c);
+          // 5 crooked legs
+          [-45,-20,5,28,50].forEach(dx => t.wLine(cx + dx*s, cy + 32*s, cx + (dx + (Math.random()-0.5)*14)*s, cy + 88*s, 3*s, 4*s));
+          // Body & Head
+          t.wBlob(cx + 12*s, cy + 16*s, 64*s, 36*s, c);
+          t.wBlob(cx - 56*s, cy - 16*s, 38*s, 34*s, c);
+          // Pointy ears
+          t.wPoly([[cx-86*s,cy-38*s],[cx-90*s,cy-82*s],[cx-58*s,cy-46*s]], c);
+          t.wPoly([[cx-46*s,cy-48*s],[cx-28*s,cy-84*s],[cx-22*s,cy-38*s]], c);
+          // Pink nose + whiskers
+          t.wBlob(cx - 56*s, cy - 8*s, 5*s, 4*s, '#f472b6');
+          [-1,0,1].forEach(i => {
+            t.wLine(cx - 76*s, cy - 6*s + i*7*s, cx - 115*s, cy - 10*s + i*11*s, 2*s, 2.2*s);
+            t.wLine(cx - 34*s, cy - 6*s + i*7*s, cx + 2*s, cy - 10*s + i*11*s, 2*s, 2.2*s);
+          });
+          t.googlyEyes(cx - 70*s, cy - 24*s, cx - 42*s, cy - 22*s, s*0.9);
+          t.wLine(cx - 66*s, cy + 4*s, cx - 44*s, cy + 4*s, 3*s, 3*s, '#dc2626');
+          return { headX: cx - 56*s, headY: cy - 52*s, tag: 'kat' };
+        }
+      },
+      {
+        id: 'dog', rx: /\b(dog|puppy|pup|hound|corgi|poodle|bulldog|retriever)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || t.rPick(['#d97706', '#a16207', '#fde68a', '#78350f']);
+          // Wagging tail
+          t.wLine(cx + 68*s, cy + 4*s, cx + 106*s, cy - 28*s, 4*s, 6*s, c);
+          t.wLine(cx + 95*s, cy - 35*s, cx + 115*s, cy - 12*s, 2*s, 2*s);
+          // Legs
+          [-44,-14,22,52].forEach(dx => t.wLine(cx + dx*s, cy + 32*s, cx + dx*s, cy + 92*s, 4*s, 5*s));
+          // Body + Big snout head
+          t.wBlob(cx + 8*s, cy + 16*s, 72*s, 38*s, c);
+          t.wBlob(cx - 64*s, cy - 14*s, 42*s, 34*s, c);
+          t.wBlob(cx - 98*s, cy - 4*s, 24*s, 17*s, c);
+          // Floppy ears
+          t.wBlob(cx - 40*s, cy + 4*s, 15*s, 34*s, '#78350f');
+          t.wBlob(cx - 76*s, cy + 6*s, 13*s, 28*s, '#78350f');
+          // Black nose + huge pink tongue
+          t.wBlob(cx - 114*s, cy - 10*s, 9*s, 7*s, '#111');
+          t.wBlob(cx - 92*s, cy + 20*s, 9*s, 18*s, '#fb7185');
+          t.googlyEyes(cx - 78*s, cy - 24*s, cx - 54*s, cy - 20*s, s*0.95);
+          return { headX: cx - 64*s, headY: cy - 48*s, tag: 'dawg' };
+        }
+      },
+      {
+        id: 'shark', rx: /\b(shark|megalodon|whale|dolphin)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#64748b';
+          // Dorsal fin + tail fin
+          t.wPoly([[cx-18*s,cy-34*s],[cx+14*s,cy-96*s],[cx+34*s,cy-30*s]], c);
+          t.wPoly([[cx+92*s,cy],[cx+142*s,cy-48*s],[cx+128*s,cy],[cx+146*s,cy+44*s]], c);
+          // Torpedo body
+          t.wBlob(cx, cy, 108*s, 48*s, c);
+          // White belly
+          t.wBlob(cx - 10*s, cy + 22*s, 76*s, 22*s, '#f1f5f9', null);
+          // Giant open mouth full of triangle teeth
+          t.wPoly([[cx-104*s,cy+6*s],[cx-48*s,cy-4*s],[cx-52*s,cy+38*s],[cx-96*s,cy+30*s]], '#991b1b');
+          for (let i = 0; i < 5; i++) {
+            const tx = cx - 96*s + i*10*s;
+            t.wPoly([[tx, cy+4*s],[tx+5*s, cy+16*s],[tx+10*s, cy+4*s]], '#ffffff', '#111', 2);
+          }
+          // Gills
+          for (let i = 0; i < 3; i++) t.wLine(cx - 16*s + i*12*s, cy - 10*s, cx - 18*s + i*12*s, cy + 16*s, 2*s, 3*s);
+          t.googlyEyes(cx - 66*s, cy - 20*s, cx - 44*s, cy - 18*s, s*0.85);
+          return { headX: cx - 55*s, headY: cy - 50*s, tag: 'shrk (bitey)' };
+        }
+      },
+      {
+        id: 'fish', rx: /\b(fish|goldfish|salmon|trout|nemo|clownfish)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || t.rPick(['#fb923c', '#38bdf8', '#facc15', '#f472b6']);
+          t.wPoly([[cx+64*s,cy],[cx+118*s,cy-46*s],[cx+112*s,cy+48*s]], c);
+          t.wPoly([[cx-12*s,cy-36*s],[cx+18*s,cy-72*s],[cx+34*s,cy-34*s]], c);
+          t.wBlob(cx, cy, 74*s, 46*s, c);
+          // Stripes
+          t.wLine(cx + 8*s, cy - 38*s, cx + 10*s, cy + 38*s, 4*s, 9*s, '#ffffff');
+          t.googlyEyes(cx - 40*s, cy - 10*s, cx - 20*s, cy - 8*s, s*0.9);
+          t.wBlob(cx - 72*s, cy + 8*s, 9*s, 11*s, '#fb7185');
+          return { headX: cx - 30*s, headY: cy - 48*s, tag: 'blub fsh' };
+        }
+      },
+      {
+        id: 'dragon', rx: /\b(dragon|wyvern|drake)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || t.rPick(['#dc2626', '#15803d', '#7e22ce', '#0f172a']);
+          // Bat wings
+          t.wPoly([[cx-6*s,cy-18*s],[cx-48*s,cy-112*s],[cx+42*s,cy-96*s],[cx+55*s,cy-22*s]], '#991b1b');
+          // Spiky tail
+          t.wLine(cx + 68*s, cy + 20*s, cx + 138*s, cy - 12*s, 8*s, 9*s, c);
+          t.wPoly([[cx+132*s,cy-24*s],[cx+155*s,cy-14*s],[cx+132*s,cy]], '#facc15');
+          // Body + Long neck + Head
+          t.wBlob(cx + 12*s, cy + 20*s, 72*s, 42*s, c);
+          t.wLine(cx - 42*s, cy + 4*s, cx - 78*s, cy - 44*s, 5*s, 22*s, c);
+          t.wBlob(cx - 88*s, cy - 54*s, 36*s, 26*s, c);
+          // Horns
+          t.wLine(cx - 78*s, cy - 76*s, cx - 64*s, cy - 108*s, 2*s, 5*s, '#fde047');
+          t.wLine(cx - 96*s, cy - 74*s, cx - 98*s, cy - 106*s, 2*s, 5*s, '#fde047');
+          // Fire cone!
+          t.wPoly([[cx-122*s,cy-46*s],[cx-215*s,cy-82*s],[cx-205*s,cy-8*s]], '#f97316', '#facc15', 4);
+          t.googlyEyes(cx - 98*s, cy - 60*s, cx - 76*s, cy - 58*s, s*0.8);
+          return { headX: cx - 88*s, headY: cy - 86*s, tag: 'dragn (hot)' };
+        }
+      },
+      {
+        id: 'dinosaur', rx: /\b(dinosaur|dino|t-?rex|raptor|stegosaurus|triceratops)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#22c55e';
+          // Huge tail + chubby body
+          t.wPoly([[cx+32*s,cy+15*s],[cx+138*s,cy+55*s],[cx+22*s,cy+62*s]], c);
+          t.wBlob(cx, cy + 20*s, 54*s, 62*s, c);
+          // Stompy legs
+          t.wRect(cx - 32*s, cy + 68*s, 22*s, 44*s, c);
+          t.wRect(cx + 12*s, cy + 68*s, 22*s, 44*s, c);
+          // Hilariously tiny stick arms
+          t.wLine(cx - 42*s, cy + 6*s, cx - 68*s, cy + 16*s, 2*s, 4*s);
+          t.wLine(cx - 68*s, cy + 16*s, cx - 75*s, cy + 25*s, 1*s, 3*s);
+          // Big blocky T-Rex head
+          t.wRect(cx - 92*s, cy - 86*s, 84*s, 56*s, c);
+          t.wLine(cx - 92*s, cy - 42*s, cx - 35*s, cy - 42*s, 3*s, 4*s, '#dc2626');
+          for (let i = 0; i < 4; i++) t.wPoly([[cx-86*s+i*12*s,cy-42*s],[cx-80*s+i*12*s,cy-30*s],[cx-74*s+i*12*s,cy-42*s]], '#fff', '#111', 2);
+          t.googlyEyes(cx - 66*s, cy - 68*s, cx - 42*s, cy - 66*s, s*0.9);
+          return { headX: cx - 50*s, headY: cy - 90*s, tag: 'dino (smol arms)' };
+        }
+      },
+      {
+        id: 'bird', rx: /\b(bird|duck|penguin|chicken|owl|eagle|parrot|flamingo|goose|pigeon)\b/i,
+        draw(ctx, t, cx, cy, s, col, lower) {
+          const isPenguin = /penguin/i.test(lower);
+          const c = col || (isPenguin ? '#18181b' : t.rPick(['#facc15', '#38bdf8', '#ef4444', '#f472b6']));
+          // Stick feet
+          t.wLine(cx - 16*s, cy + 54*s, cx - 22*s, cy + 96*s, 2*s, 4*s, '#f97316');
+          t.wLine(cx + 18*s, cy + 54*s, cx + 24*s, cy + 96*s, 2*s, 4*s, '#f97316');
+          // Round body
+          t.wBlob(cx, cy + 8*s, 56*s, 58*s, c);
+          if (isPenguin) t.wBlob(cx, cy + 16*s, 34*s, 42*s, '#ffffff', null);
+          // Flapping wings
+          t.wBlob(cx - 64*s, cy + 4*s, 28*s, 16*s, c);
+          t.wBlob(cx + 64*s, cy + 4*s, 28*s, 16*s, c);
+          // Orange beak
+          t.wPoly([[cx-18*s,cy-10*s],[cx+18*s,cy-10*s],[cx,cy+18*s]], '#f97316');
+          t.googlyEyes(cx - 22*s, cy - 26*s, cx + 20*s, cy - 24*s, s*0.95);
+          return { headX: cx, headY: cy - 52*s, tag: isPenguin ? 'pengwin' : 'birb' };
+        }
+      },
+      {
+        id: 'octopus', rx: /\b(octopus|squid|kraken|jellyfish)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || t.rPick(['#ec4899', '#a855f7', '#ef4444']);
+          // 9 messy wiggly tentacles (wrong number!)
+          for (let i = -4; i <= 4; i++) {
+            t.wLine(cx + i*14*s, cy + 20*s, cx + i*26*s, cy + 95*s + (i%2)*14*s, 10*s, 9*s, c);
+          }
+          t.wBlob(cx, cy - 18*s, 62*s, 54*s, c);
+          t.googlyEyes(cx - 24*s, cy - 18*s, cx + 22*s, cy - 14*s, s*1.1);
+          t.wBlob(cx, cy + 12*s, 12*s, 9*s, '#111');
+          return { headX: cx, headY: cy - 72*s, tag: 'octpus (9 legs)' };
+        }
+      },
+      {
+        id: 'spider', rx: /\b(spider|tarantula|bug|ant|beetle)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#18181b';
+          // 10 messy legs (too many!)
+          for (let i = 0; i < 5; i++) {
+            const dy = -28 + i * 15;
+            t.wLine(cx - 35*s, cy + dy*s, cx - 95*s, cy + (dy - 22)*s, 3*s, 4*s);
+            t.wLine(cx - 95*s, cy + (dy - 22)*s, cx - 120*s, cy + (dy + 18)*s, 3*s, 4*s);
+            t.wLine(cx + 35*s, cy + dy*s, cx + 95*s, cy + (dy - 22)*s, 3*s, 4*s);
+            t.wLine(cx + 95*s, cy + (dy - 22)*s, cx + 120*s, cy + (dy + 18)*s, 3*s, 4*s);
+          }
+          t.wBlob(cx, cy, 52*s, 46*s, c);
+          // 6 random googly eyes
+          t.googlyEyes(cx - 22*s, cy - 12*s, cx + 20*s, cy - 10*s, s*0.8);
+          t.googlyEyes(cx - 8*s, cy - 26*s, cx + 8*s, cy - 24*s, s*0.55);
+          return { headX: cx, headY: cy - 48*s, tag: 'spidr (ew)' };
+        }
+      },
+      {
+        id: 'snake', rx: /\b(snake|python|cobra|viper|worm)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#22c55e';
+          ctx.save();
+          ctx.strokeStyle = c;
+          ctx.lineWidth = 26 * s;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(cx + 115*s, cy + 55*s);
+          ctx.bezierCurveTo(cx + 45*s, cy + 95*s, cx + 55*s, cy - 45*s, cx - 15*s, cy + 25*s);
+          ctx.bezierCurveTo(cx - 65*s, cy + 75*s, cx - 95*s, cy - 20*s, cx - 78*s, cy - 48*s);
+          ctx.stroke();
+          ctx.restore();
+          t.wBlob(cx - 78*s, cy - 52*s, 28*s, 22*s, c);
+          // Forked red tongue
+          t.wLine(cx - 104*s, cy - 48*s, cx - 140*s, cy - 44*s, 2*s, 3*s, '#ef4444');
+          t.wLine(cx - 140*s, cy - 44*s, cx - 152*s, cy - 56*s, 1*s, 3*s, '#ef4444');
+          t.wLine(cx - 140*s, cy - 44*s, cx - 152*s, cy - 32*s, 1*s, 3*s, '#ef4444');
+          t.googlyEyes(cx - 86*s, cy - 60*s, cx - 68*s, cy - 58*s, s*0.75);
+          return { headX: cx - 78*s, headY: cy - 76*s, tag: 'snek' };
+        }
+      },
+      {
+        id: 'unicorn', rx: /\b(unicorn|horse|pony|pegasus|donkey)\b/i,
+        draw(ctx, t, cx, cy, s, col, lower) {
+          const isUni = /unicorn/i.test(lower);
+          const c = col || (isUni ? '#fdf2f8' : '#92400e');
+          [-45,-18,22,50].forEach(dx => t.wLine(cx + dx*s, cy + 28*s, cx + dx*s, cy + 98*s, 4*s, 6*s, c));
+          t.wBlob(cx + 8*s, cy + 14*s, 72*s, 36*s, c);
+          t.wLine(cx - 48*s, cy + 4*s, cx - 74*s, cy - 54*s, 4*s, 24*s, c);
+          t.wBlob(cx - 88*s, cy - 62*s, 36*s, 22*s, c);
+          // Rainbow mane if unicorn
+          const maneCols = isUni ? ['#ec4899','#facc15','#38bdf8'] : ['#451a03'];
+          for (let i = 0; i < 4; i++) t.wLine(cx - 64*s + i*6*s, cy - 60*s + i*14*s, cx - 34*s + i*6*s, cy - 66*s + i*14*s, 4*s, 6*s, t.rPick(maneCols));
+          if (isUni) t.wPoly([[cx-94*s,cy-82*s],[cx-118*s,cy-135*s],[cx-76*s,cy-84*s]], '#facc15');
+          t.googlyEyes(cx - 92*s, cy - 68*s, cx - 74*s, cy - 66*s, s*0.75);
+          return { headX: cx - 88*s, headY: cy - 90*s, tag: isUni ? 'unikorn' : 'hors' };
+        }
+      },
+      {
+        id: 'frog', rx: /\b(frog|toad)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#22c55e';
+          t.wBlob(cx, cy + 22*s, 68*s, 48*s, c);
+          t.wBlob(cx - 58*s, cy + 46*s, 24*s, 32*s, c);
+          t.wBlob(cx + 58*s, cy + 46*s, 24*s, 32*s, c);
+          // Giant bulging frog eyes on top
+          t.wBlob(cx - 32*s, cy - 32*s, 24*s, 24*s, c);
+          t.wBlob(cx + 32*s, cy - 32*s, 24*s, 24*s, c);
+          t.googlyEyes(cx - 32*s, cy - 32*s, cx + 32*s, cy - 32*s, s*1.1);
+          // Huge wide grin + tongue
+          t.wLine(cx - 46*s, cy + 16*s, cx + 46*s, cy + 14*s, 4*s, 4*s);
+          t.wLine(cx + 12*s, cy + 16*s, cx + 108*s, cy - 18*s, 5*s, 6*s, '#ec4899');
+          return { headX: cx, headY: cy - 58*s, tag: 'frogge' };
+        }
+      },
+      {
+        id: 'cow_pig', rx: /\b(cow|pig|sheep|bear|panda|lion|tiger|elephant|monkey|rabbit|bunny)\b/i,
+        draw(ctx, t, cx, cy, s, col, lower) {
+          const isPig = /pig/i.test(lower);
+          const isCow = /cow/i.test(lower);
+          const isRabbit = /rabbit|bunny/i.test(lower);
+          const c = col || (isPig ? '#f9a8d4' : isCow ? '#ffffff' : isRabbit ? '#f1f5f9' : '#b45309');
+          [-40,-15,18,45].forEach(dx => t.wLine(cx + dx*s, cy + 32*s, cx + dx*s, cy + 88*s, 3*s, 6*s, c));
+          t.wBlob(cx + 6*s, cy + 14*s, 70*s, 42*s, c);
+          if (isCow) {
+            t.wBlob(cx - 10*s, cy + 10*s, 18*s, 14*s, '#18181b', null);
+            t.wBlob(cx + 32*s, cy + 20*s, 22*s, 16*s, '#18181b', null);
+          }
+          t.wBlob(cx - 64*s, cy - 14*s, 38*s, 34*s, c);
+          if (isRabbit) {
+            t.wBlob(cx - 78*s, cy - 72*s, 10*s, 36*s, c);
+            t.wBlob(cx - 50*s, cy - 72*s, 10*s, 36*s, c);
+          }
+          if (isPig) {
+            t.wBlob(cx - 88*s, cy - 6*s, 16*s, 13*s, '#f472b6');
+            t.wBlob(cx - 93*s, cy - 6*s, 3*s, 4*s, '#111');
+            t.wBlob(cx - 83*s, cy - 6*s, 3*s, 4*s, '#111');
+          }
+          t.googlyEyes(cx - 76*s, cy - 24*s, cx - 50*s, cy - 22*s, s*0.9);
+          return { headX: cx - 64*s, headY: cy - 50*s, tag: isPig ? 'oink' : isCow ? 'moo' : isRabbit ? 'buny' : 'critr' };
+        }
+      },
+      {
+        id: 'rocket', rx: /\b(rocket|spaceship|shuttle|missile)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#f8fafc';
+          // Blazing scribble fire underneath
+          t.wPoly([[cx-26*s,cy+66*s],[cx,cy+138*s],[cx+28*s,cy+66*s]], '#f97316', '#facc15', 4);
+          t.wPoly([[cx-14*s,cy+66*s],[cx,cy+112*s],[cx+14*s,cy+66*s]], '#fde047', null);
+          // Red fins
+          t.wPoly([[cx-34*s,cy+22*s],[cx-74*s,cy+72*s],[cx-32*s,cy+66*s]], '#ef4444');
+          t.wPoly([[cx+34*s,cy+22*s],[cx+74*s,cy+72*s],[cx+32*s,cy+66*s]], '#ef4444');
+          // Fuselage + Nose cone
+          t.wRect(cx - 34*s, cy - 52*s, 68*s, 118*s, c);
+          t.wPoly([[cx-36*s,cy-52*s],[cx,cy-118*s],[cx+36*s,cy-52*s]], '#ef4444');
+          // Porthole window
+          t.wBlob(cx, cy - 12*s, 20*s, 20*s, '#38bdf8', '#475569', 5);
+          return { headX: cx, headY: cy - 118*s, tag: 'roket (zoom)' };
+        }
+      },
+      {
+        id: 'ufo', rx: /\b(ufo|flying saucer|saucer)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#94a3b8';
+          // Green abduction tractor beam
+          t.wPoly([[cx-34*s,cy+20*s],[cx-108*s,cy+148*s],[cx+108*s,cy+148*s],[cx+34*s,cy+20*s]], 'rgba(74,222,128,0.38)', '#4ade80', 3);
+          // Glass dome + metallic saucer
+          t.wBlob(cx, cy - 24*s, 48*s, 36*s, '#bae6fd');
+          t.wBlob(cx, cy + 4*s, 112*s, 30*s, c);
+          [-64,-22,22,64].forEach(dx => t.wBlob(cx + dx*s, cy + 6*s, 9*s, 7*s, '#facc15'));
+          return { headX: cx, headY: cy - 62*s, tag: 'ufo (ayylmao)' };
+        }
+      },
+      {
+        id: 'airplane', rx: /\b(airplane|plane|jet|helicopter|fighter)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#e2e8f0';
+          // Wings
+          t.wPoly([[cx-18*s,cy-10*s],[cx+24*s,cy-96*s],[cx+48*s,cy-88*s],[cx+18*s,cy-8*s]], '#38bdf8');
+          t.wPoly([[cx-18*s,cy+12*s],[cx+22*s,cy+92*s],[cx+46*s,cy+86*s],[cx+18*s,cy+10*s]], '#38bdf8');
+          // Tail fin
+          t.wPoly([[cx+78*s,cy-8*s],[cx+115*s,cy-62*s],[cx+128*s,cy-54*s],[cx+114*s,cy+2*s]], '#ef4444');
+          // Fuselage
+          t.wBlob(cx, cy, 122*s, 26*s, c);
+          // Tiny windows
+          for (let i = -3; i <= 3; i++) t.wBlob(cx + i*22*s, cy - 4*s, 6*s, 6*s, '#0284c7');
+          return { headX: cx - 80*s, headY: cy - 28*s, tag: 'airplan' };
+        }
+      },
+      {
+        id: 'boat', rx: /\b(boat|ship|yacht|pirate ship|sailboat|submarine)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#92400e';
+          // Mast & giant crooked sail
+          t.wLine(cx, cy + 12*s, cx, cy - 108*s, 3*s, 8*s, '#78350f');
+          t.wPoly([[cx+4*s,cy-104*s],[cx+94*s,cy-22*s],[cx+4*s,cy-12*s]], '#ffffff');
+          t.wPoly([[cx-4*s,cy-92*s],[cx-64*s,cy-24*s],[cx-4*s,cy-18*s]], '#fef3c7');
+          // Wooden hull
+          t.wPoly([[cx-108*s,cy+12*s],[cx+108*s,cy+12*s],[cx+78*s,cy+66*s],[cx-78*s,cy+66*s]], c);
+          // Wavy water line under boat
+          for (let x = -130; x < 130; x += 40) t.wLine(cx + x*s, cy + 68*s, cx + (x+38)*s, cy + 62*s, 6*s, 5*s, '#0284c7');
+          return { headX: cx, headY: cy - 110*s, tag: 'bote' };
+        }
+      },
+      {
+        id: 'car', rx: /\b(car|truck|bus|van|lamborghini|ferrari|cybertruck|tesla|jeep|taxi|train|tank)\b/i,
+        draw(ctx, t, cx, cy, s, col, lower) {
+          const isTank = /tank/i.test(lower);
+          const c = col || (isTank ? '#3f6212' : t.rPick(['#ef4444', '#3b82f6', '#eab308', '#22c55e']));
+          if (isTank) {
+            t.wLine(cx - 42*s, cy - 36*s, cx - 148*s, cy - 48*s, 3*s, 14*s, c);
+            t.wRect(cx - 52*s, cy - 62*s, 96*s, 42*s, c);
+            t.wRect(cx - 98*s, cy - 22*s, 196*s, 56*s, c);
+            t.wBlob(cx, cy + 44*s, 108*s, 24*s, '#27272a');
+            return { headX: cx, headY: cy - 66*s, tag: 'tnk' };
+          }
+          // Exhaust cloud
+          t.wBlob(cx + 128*s, cy + 28*s, 24*s, 18*s, '#d4d4d8', '#71717a');
+          // Car cabin + body
+          t.wPoly([[cx-64*s,cy-6*s],[cx-38*s,cy-58*s],[cx+42*s,cy-56*s],[cx+74*s,cy-6*s]], c);
+          t.wRect(cx - 112*s, cy - 8*s, 224*s, 56*s, c);
+          // Window
+          t.wPoly([[cx-52*s,cy-12*s],[cx-32*s,cy-46*s],[cx+34*s,cy-44*s],[cx+56*s,cy-12*s]], '#bae6fd');
+          // Lopsided wheels
+          t.wBlob(cx - 64*s, cy + 54*s, 28*s, 32*s, '#18181b');
+          t.wBlob(cx - 64*s, cy + 54*s, 10*s, 10*s, '#d4d4d8');
+          t.wBlob(cx + 68*s, cy + 58*s, 33*s, 25*s, '#18181b');
+          t.wBlob(cx + 68*s, cy + 58*s, 10*s, 10*s, '#d4d4d8');
+          return { headX: cx, headY: cy - 60*s, tag: 'vroom car' };
+        }
+      },
+      {
+        id: 'skateboard', rx: /\b(skateboard|scooter|bike|bicycle|motorcycle)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#f97316';
+          t.wPoly([[cx-108*s,cy-10*s],[cx-82*s,cy+8*s],[cx+82*s,cy+8*s],[cx+108*s,cy-10*s],[cx+88*s,cy+22*s],[cx-88*s,cy+22*s]], c);
+          t.wBlob(cx - 56*s, cy + 32*s, 16*s, 16*s, '#facc15');
+          t.wBlob(cx + 56*s, cy + 32*s, 16*s, 16*s, '#facc15');
+          return { headX: cx, headY: cy - 12*s, tag: 'sk8bord' };
+        }
+      },
+      {
+        id: 'wizard', rx: /\b(wizard|mage|witch|sorcerer|gandalf|harry potter)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#4f46e5';
+          // Robe body
+          t.wPoly([[cx-44*s,cy+110*s],[cx-18*s,cy-6*s],[cx+20*s,cy-6*s],[cx+48*s,cy+110*s]], c);
+          // Magic wand + crooked sparkles
+          t.wLine(cx + 26*s, cy + 28*s, cx + 92*s, cy + 2*s, 3*s, 5*s);
+          t.wLine(cx + 92*s, cy + 2*s, cx + 132*s, cy - 28*s, 2*s, 4*s, '#92400e');
+          t.spray(cx + 142*s, cy - 36*s, 32*s, 35, ['#facc15', '#38bdf8', '#f472b6']);
+          // Head + Giant messy beard
+          t.wBlob(cx, cy - 32*s, 34*s, 32*s, '#fde68a');
+          t.wPoly([[cx-28*s,cy-16*s],[cx,cy+52*s],[cx+30*s,cy-16*s]], '#e2e8f0');
+          // Tall pointy star hat
+          t.wPoly([[cx-58*s,cy-52*s],[cx+58*s,cy-52*s],[cx+8*s,cy-145*s]], c);
+          t.wBlob(cx, cy - 86*s, 8*s, 8*s, '#facc15', null);
+          t.googlyEyes(cx - 14*s, cy - 38*s, cx + 14*s, cy - 36*s, s*0.8);
+          return { headX: cx, headY: cy - 145*s, tag: 'wizrd' };
+        }
+      },
+      {
+        id: 'robot', rx: /\b(robot|android|cyborg|mech|ai|bot)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#94a3b8';
+          // Antenna
+          t.wLine(cx, cy - 92*s, cx + 8*s, cy - 128*s, 3*s, 4*s);
+          t.wBlob(cx + 10*s, cy - 134*s, 9*s, 9*s, '#ef4444');
+          // Boxy head + body
+          t.wRect(cx - 44*s, cy - 92*s, 88*s, 68*s, c);
+          t.wRect(cx - 56*s, cy - 18*s, 112*s, 98*s, c);
+          // Chest control panel
+          t.wRect(cx - 32*s, cy + 4*s, 64*s, 34*s, '#1e293b');
+          t.wBlob(cx - 14*s, cy + 20*s, 7*s, 7*s, '#22c55e', null);
+          t.wBlob(cx + 12*s, cy + 20*s, 7*s, 7*s, '#ef4444', null);
+          // Clanky arms & legs
+          t.wLine(cx - 56*s, cy + 4*s, cx - 108*s, cy + 32*s, 4*s, 8*s, '#64748b');
+          t.wLine(cx + 56*s, cy + 4*s, cx + 108*s, cy - 16*s, 4*s, 8*s, '#64748b');
+          t.wRect(cx - 38*s, cy + 80*s, 24*s, 42*s, '#64748b');
+          t.wRect(cx + 14*s, cy + 80*s, 24*s, 42*s, '#64748b');
+          // Glowing screen eyes + grid mouth
+          t.wRect(cx - 28*s, cy - 74*s, 20*s, 16*s, '#38bdf8');
+          t.wRect(cx + 8*s, cy - 72*s, 18*s, 14*s, '#38bdf8');
+          t.wRect(cx - 24*s, cy - 44*s, 48*s, 12*s, '#facc15');
+          return { headX: cx, headY: cy - 132*s, tag: 'robt (beep)' };
+        }
+      },
+      {
+        id: 'alien', rx: /\b(alien|martian|extraterrestrial)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#4ade80';
+          // Skinny body
+          t.wLine(cx, cy + 16*s, cx, cy + 82*s, 3*s, 12*s, c);
+          t.wLine(cx, cy + 32*s, cx - 64*s, cy + 12*s, 4*s, 6*s, c);
+          t.wLine(cx, cy + 32*s, cx + 64*s, cy + 18*s, 4*s, 6*s, c);
+          t.wLine(cx, cy + 82*s, cx - 28*s, cy + 125*s, 4*s, 6*s, c);
+          t.wLine(cx, cy + 82*s, cx + 28*s, cy + 125*s, 4*s, 6*s, c);
+          // Giant pear-shaped alien head
+          t.wBlob(cx, cy - 34*s, 54*s, 62*s, c);
+          // Huge black almond eyes
+          t.wBlob(cx - 22*s, cy - 32*s, 16*s, 24*s, '#09090b');
+          t.wBlob(cx + 22*s, cy - 30*s, 16*s, 24*s, '#09090b');
+          t.wBlob(cx - 25*s, cy - 38*s, 4*s, 5*s, '#ffffff', null);
+          t.wBlob(cx + 19*s, cy - 36*s, 4*s, 5*s, '#ffffff', null);
+          return { headX: cx, headY: cy - 96*s, tag: 'aylien' };
+        }
+      },
+      {
+        id: 'ghost', rx: /\b(ghost|spirit|phantom|spooky|boo)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#f8fafc';
+          t.wPoly([
+            [cx-56*s,cy+84*s],[cx-58*s,cy-36*s],[cx-34*s,cy-82*s],[cx+34*s,cy-82*s],
+            [cx+58*s,cy-36*s],[cx+56*s,cy+84*s],[cx+28*s,cy+62*s],[cx,cy+88*s],[cx-28*s,cy+62*s]
+          ], c);
+          t.wBlob(cx - 20*s, cy - 32*s, 12*s, 16*s, '#111');
+          t.wBlob(cx + 20*s, cy - 28*s, 10*s, 15*s, '#111');
+          t.wBlob(cx, cy + 8*s, 16*s, 22*s, '#111');
+          return { headX: cx, headY: cy - 86*s, tag: 'gost (boo!!)' };
+        }
+      },
+      {
+        id: 'skeleton', rx: /\b(skeleton|skull|zombie|mummy)\b/i,
+        draw(ctx, t, cx, cy, s) {
+          t.wBlob(cx, cy - 58*s, 42*s, 38*s, '#f8fafc');
+          t.wRect(cx - 22*s, cy - 28*s, 44*s, 22*s, '#f8fafc');
+          t.wBlob(cx - 16*s, cy - 62*s, 11*s, 12*s, '#111');
+          t.wBlob(cx + 16*s, cy - 60*s, 11*s, 12*s, '#111');
+          // Spine + Ribcage
+          t.wLine(cx, cy - 6*s, cx, cy + 76*s, 2*s, 7*s, '#f8fafc');
+          for (let i = 0; i < 4; i++) t.wLine(cx - 32*s, cy + (10 + i*15)*s, cx + 32*s, cy + (10 + i*15)*s, 3*s, 5*s, '#f8fafc');
+          t.wLine(cx - 32*s, cy + 14*s, cx - 76*s, cy + 42*s, 3*s, 5*s, '#f8fafc');
+          t.wLine(cx + 32*s, cy + 14*s, cx + 76*s, cy + 42*s, 3*s, 5*s, '#f8fafc');
+          t.wLine(cx - 16*s, cy + 76*s, cx - 34*s, cy + 126*s, 3*s, 6*s, '#f8fafc');
+          t.wLine(cx + 16*s, cy + 76*s, cx + 34*s, cy + 126*s, 3*s, 6*s, '#f8fafc');
+          return { headX: cx, headY: cy - 96*s, tag: 'skelton' };
+        }
+      },
+      {
+        id: 'person', rx: /\b(person|man|woman|boy|girl|guy|lady|king|queen|princess|clown|hero|superhero|astronaut|pirate|ninja|chef|doctor|president|human|portrait|selfie|face|musk|trump|biden|santa)\b/i,
+        draw(ctx, t, cx, cy, s, col, lower) {
+          const isKing = /king|queen|princess/i.test(lower);
+          const isClown = /clown/i.test(lower);
+          const isHero = /hero|superhero|batman|superman/i.test(lower);
+          const shirt = col || t.rPick(['#3b82f6', '#ec4899', '#ef4444', '#22c55e', '#a855f7']);
+          // Cape for hero/king
+          if (isHero || isKing) t.wPoly([[cx-24*s,cy-10*s],[cx+24*s,cy-10*s],[cx+82*s,cy+98*s],[cx-72*s,cy+98*s]], '#dc2626');
+          // Body + Arms + Legs
+          t.wBlob(cx, cy + 32*s, 36*s, 48*s, shirt);
+          t.wLine(cx - 34*s, cy + 18*s, cx - 88*s, cy - 8*s, 4*s, 6*s);
+          t.wLine(cx + 34*s, cy + 18*s, cx + 88*s, cy + 36*s, 4*s, 6*s);
+          t.wLine(cx - 16*s, cy + 76*s, cx - 34*s, cy + 132*s, 4*s, 6*s);
+          t.wLine(cx + 16*s, cy + 76*s, cx + 34*s, cy + 132*s, 4*s, 6*s);
+          // Potato Head
+          t.wBlob(cx, cy - 42*s, 44*s, 40*s, isClown ? '#ffffff' : '#fde68a');
+          if (isClown) {
+            t.wBlob(cx - 44*s, cy - 56*s, 18*s, 18*s, '#ef4444');
+            t.wBlob(cx + 44*s, cy - 56*s, 18*s, 18*s, '#3b82f6');
+            t.wBlob(cx, cy - 36*s, 11*s, 11*s, '#ef4444');
+          } else {
+            for (let i = -2; i <= 2; i++) t.wLine(cx + i*14*s, cy - 80*s, cx + i*19*s, cy - 104*s, 3*s, 3.5*s);
+          }
+          if (isKing) {
+            t.wPoly([[cx-34*s,cy-78*s],[cx-38*s,cy-118*s],[cx-14*s,cy-96*s],[cx,cy-124*s],[cx+16*s,cy-96*s],[cx+38*s,cy-118*s],[cx+34*s,cy-78*s]], '#facc15');
+          }
+          t.googlyEyes(cx - 18*s, cy - 48*s, cx + 18*s, cy - 44*s, s*0.9);
+          t.wLine(cx - 22*s, cy - 22*s, cx + 22*s, cy - 26*s, 5*s, 3.5*s, '#dc2626');
+          return { headX: cx, headY: cy - 92*s, tag: isKing ? 'royalty' : isClown ? 'clon' : isHero ? 'heroe' : 'guy' };
+        }
+      },
+      {
+        id: 'pizza', rx: /\b(pizza|pepperoni|slice)\b/i,
+        draw(ctx, t, cx, cy, s) {
+          // Big crust + melty yellow triangle
+          t.wPoly([[cx-86*s,cy-72*s],[cx+86*s,cy-68*s],[cx,cy+106*s]], '#facc15', '#b45309', 4);
+          t.wBlob(cx, cy - 74*s, 92*s, 20*s, '#d97706', '#78350f', 4);
+          // Pepperoni circles
+          [[-32,-30],[28,-24],[-8,12],[18,32],[-22,38],[0,64]].forEach(([dx,dy]) => {
+            t.wBlob(cx + dx*s, cy + dy*s, 14*s, 12*s, '#dc2626', '#7f1d1d', 2.5);
+          });
+          return { headX: cx, headY: cy - 92*s, tag: 'piza (cheesy)' };
+        }
+      },
+      {
+        id: 'burger', rx: /\b(burger|hamburger|cheeseburger|sandwich)\b/i,
+        draw(ctx, t, cx, cy, s) {
+          t.wBlob(cx, cy + 56*s, 96*s, 24*s, '#d97706'); // bottom bun
+          t.wBlob(cx, cy + 30*s, 102*s, 20*s, '#78350f'); // patty
+          t.wPoly([[cx-98*s,cy+14*s],[cx+98*s,cy+14*s],[cx+74*s,cy+34*s],[cx-20*s,cy+44*s],[cx-88*s,cy+22*s]], '#facc15'); // cheese
+          t.wBlob(cx, cy + 4*s, 104*s, 14*s, '#ef4444'); // tomato
+          t.wBlob(cx, cy - 8*s, 108*s, 15*s, '#22c55e'); // lettuce
+          t.wBlob(cx, cy - 42*s, 98*s, 42*s, '#d97706'); // top bun
+          // Sesame seeds
+          for (let i = -3; i <= 3; i++) t.wBlob(cx + i*22*s, cy - 52*s + (i%2)*8*s, 4*s, 2.5*s, '#fef3c7', null);
+          return { headX: cx, headY: cy - 84*s, tag: 'burgr' };
+        }
+      },
+      {
+        id: 'cake', rx: /\b(cake|cupcake|donut|doughnut|ice cream|taco|cookie|food|coffee|mug|drink)\b/i,
+        draw(ctx, t, cx, cy, s, col, lower) {
+          if (/donut|doughnut/i.test(lower)) {
+            t.wBlob(cx, cy, 86*s, 78*s, '#d97706');
+            t.wBlob(cx, cy, 74*s, 66*s, col || '#f472b6', null);
+            t.wBlob(cx, cy, 26*s, 24*s, '#ffffff');
+            t.spray(cx, cy, 62*s, 36, ['#facc15', '#38bdf8', '#22c55e', '#ffffff']);
+            return { headX: cx, headY: cy - 82*s, tag: 'donat' };
+          }
+          if (/coffee|mug|drink|tea/i.test(lower)) {
+            t.wBlob(cx + 68*s, cy + 12*s, 26*s, 34*s, null, col || '#94a3b8', 10*s);
+            t.wRect(cx - 56*s, cy - 42*s, 114*s, 118*s, col || '#f8fafc');
+            t.wBlob(cx, cy - 42*s, 56*s, 14*s, '#451a03');
+            t.wLine(cx - 20*s, cy - 66*s, cx - 26*s, cy - 118*s, 8*s, 4*s, '#94a3b8');
+            t.wLine(cx + 18*s, cy - 66*s, cx + 24*s, cy - 118*s, 8*s, 4*s, '#94a3b8');
+            return { headX: cx, headY: cy - 108*s, tag: 'hot bean juice' };
+          }
+          if (/ice cream/i.test(lower)) {
+            t.wPoly([[cx-44*s,cy+2*s],[cx+44*s,cy+2*s],[cx,cy+118*s]], '#d97706');
+            t.wBlob(cx, cy - 18*s, 48*s, 42*s, '#f472b6');
+            t.wBlob(cx, cy - 64*s, 40*s, 36*s, '#fef3c7');
+            t.wBlob(cx, cy - 102*s, 10*s, 10*s, '#ef4444');
+            return { headX: cx, headY: cy - 112*s, tag: 'cold cone' };
+          }
+          // Birthday cake
+          t.wRect(cx - 82*s, cy - 16*s, 164*s, 88*s, col || '#f9a8d4');
+          t.wRect(cx - 86*s, cy - 26*s, 172*s, 26*s, '#ffffff');
+          [-40,0,40].forEach(dx => {
+            t.wRect(cx + dx*s - 6*s, cy - 72*s, 12*s, 48*s, '#38bdf8');
+            t.wBlob(cx + dx*s, cy - 84*s, 8*s, 14*s, '#facc15', '#f97316', 2);
+          });
+          return { headX: cx, headY: cy - 98*s, tag: 'cak' };
+        }
+      },
+      {
+        id: 'castle', rx: /\b(castle|fortress|palace|kingdom|tower)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#94a3b8';
+          // Side towers + main keep
+          t.wRect(cx - 122*s, cy - 74*s, 54*s, 164*s, c);
+          t.wRect(cx + 68*s, cy - 74*s, 54*s, 164*s, c);
+          t.wRect(cx - 68*s, cy - 38*s, 136*s, 128*s, c);
+          // Pointy roofs + flags
+          t.wPoly([[cx-128*s,cy-74*s],[cx-95*s,cy-132*s],[cx-62*s,cy-74*s]], '#3b82f6');
+          t.wPoly([[cx+62*s,cy-74*s],[cx+95*s,cy-132*s],[cx+128*s,cy-74*s]], '#3b82f6');
+          t.wPoly([[cx-95*s,cy-132*s],[cx-62*s,cy-122*s],[cx-95*s,cy-110*s]], '#ef4444');
+          // Arched drawbridge door
+          t.wBlob(cx, cy + 52*s, 30*s, 40*s, '#78350f');
+          return { headX: cx, headY: cy - 110*s, tag: 'casl' };
+        }
+      },
+      {
+        id: 'house', rx: /\b(house|home|cabin|cottage|barn|shack|school|building|city|skyscraper)\b/i,
+        draw(ctx, t, cx, cy, s, col, lower) {
+          if (/city|skyscraper|building/i.test(lower)) {
+            [-95,-32,32,96].forEach((dx, i) => {
+              const h = 110 + (i % 2) * 65 + (i === 1 ? 35 : 0);
+              t.wRect(cx + dx*s - 28*s, cy + 92*s - h*s, 56*s, h*s, t.rPick(['#475569','#334155','#64748b']));
+              for (let wy = cy + 92*s - h*s + 16*s; wy < cy + 70*s; wy += 24*s) {
+                t.wRect(cx + dx*s - 16*s, wy, 12*s, 12*s, '#fef08a', null);
+                t.wRect(cx + dx*s + 4*s, wy, 12*s, 12*s, '#fef08a', null);
+              }
+            });
+            return { headX: cx, headY: cy - 115*s, tag: 'big sity' };
+          }
+          const c = col || t.rPick(['#fca5a5', '#fde68a', '#bae6fd', '#d6d3d1']);
+          t.wRect(cx - 84*s, cy - 22*s, 168*s, 114*s, c);
+          t.wPoly([[cx-102*s,cy-22*s],[cx,cy-112*s],[cx+102*s,cy-22*s]], '#991b1b');
+          // Chimney + puff
+          t.wRect(cx + 42*s, cy - 98*s, 22*s, 48*s, '#7f1d1d');
+          t.wBlob(cx + 58*s, cy - 122*s, 22*s, 14*s, '#d4d4d8', '#71717a');
+          // Door + crooked windows
+          t.wRect(cx - 22*s, cy + 28*s, 44*s, 64*s, '#78350f');
+          t.wRect(cx - 68*s, cy + 2*s, 30*s, 28*s, '#e0f2fe');
+          t.wRect(cx + 38*s, cy + 6*s, 30*s, 28*s, '#e0f2fe');
+          return { headX: cx, headY: cy - 112*s, tag: 'hows' };
+        }
+      },
+      {
+        id: 'mountain', rx: /\b(mountain|mountains|volcano|hill|peak|alps|everest)\b/i,
+        draw(ctx, t, cx, cy, s, col, lower) {
+          const isVolc = /volcano|lava/i.test(lower);
+          t.wPoly([[cx-168*s,cy+98*s],[cx-48*s,cy-88*s],[cx+52*s,cy+98*s]], col || '#64748b');
+          t.wPoly([[cx-62*s,cy+98*s],[cx+58*s,cy-116*s],[cx+176*s,cy+98*s]], col || '#475569');
+          if (isVolc) {
+            t.wPoly([[cx+32*s,cy-82*s],[cx+58*s,cy-116*s],[cx+84*s,cy-82*s]], '#f97316', '#facc15');
+            t.spray(cx + 58*s, cy - 135*s, 45*s, 55, ['#ef4444', '#facc15', '#f97316']);
+          } else {
+            t.wPoly([[cx+32*s,cy-72*s],[cx+58*s,cy-116*s],[cx+84*s,cy-72*s]], '#ffffff');
+          }
+          return { headX: cx + 58*s, headY: cy - 118*s, tag: isVolc ? 'volkano!' : 'big rock' };
+        }
+      },
+      {
+        id: 'tree', rx: /\b(tree|forest|woods|jungle|plant|flower|rose|mushroom)\b/i,
+        draw(ctx, t, cx, cy, s, col, lower) {
+          if (/mushroom/i.test(lower)) {
+            t.wRect(cx - 24*s, cy + 6*s, 48*s, 84*s, '#fef3c7');
+            t.wBlob(cx, cy - 18*s, 84*s, 52*s, col || '#ef4444');
+            [[-42,-28],[12,-38],[46,-16],[-12,-8]].forEach(([dx,dy]) => t.wBlob(cx+dx*s, cy+dy*s, 13*s, 11*s, '#ffffff', null));
+            return { headX: cx, headY: cy - 72*s, tag: 'shrom' };
+          }
+          if (/flower|rose/i.test(lower)) {
+            t.wLine(cx, cy + 102*s, cx, cy - 12*s, 5*s, 8*s, '#16a34a');
+            const pCol = col || '#f472b6';
+            for (let i = 0; i < 6; i++) {
+              const a = (i / 6) * Math.PI * 2;
+              t.wBlob(cx + Math.cos(a)*42*s, cy - 32*s + Math.sin(a)*42*s, 26*s, 26*s, pCol);
+            }
+            t.wBlob(cx, cy - 32*s, 26*s, 26*s, '#facc15');
+            t.googlyEyes(cx - 10*s, cy - 36*s, cx + 10*s, cy - 34*s, s*0.6);
+            return { headX: cx, headY: cy - 92*s, tag: 'flowr' };
+          }
+          t.wRect(cx - 22*s, cy + 2*s, 44*s, 96*s, '#78350f');
+          t.wBlob(cx, cy - 42*s, 78*s, 62*s, col || '#22c55e', '#166534');
+          t.wBlob(cx - 42*s, cy - 18*s, 48*s, 42*s, col || '#4ade80', '#166534');
+          t.wBlob(cx + 44*s, cy - 22*s, 46*s, 40*s, col || '#16a34a', '#14532d');
+          return { headX: cx, headY: cy - 104*s, tag: 'tre' };
+        }
+      },
+      {
+        id: 'guitar', rx: /\b(guitar|music|piano|drum|violin|banjo|rockstar)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#d97706';
+          t.wLine(cx + 22*s, cy - 18*s, cx + 108*s, cy - 98*s, 2*s, 14*s, '#78350f');
+          t.wBlob(cx - 24*s, cy + 36*s, 54*s, 46*s, c);
+          t.wBlob(cx + 12*s, cy - 2*s, 36*s, 32*s, c);
+          t.wBlob(cx - 6*s, cy + 16*s, 18*s, 16*s, '#18181b');
+          // Music notes floating
+          t.wLine(cx - 72*s, cy - 46*s, cx - 72*s, cy - 88*s, 1*s, 3*s);
+          t.wBlob(cx - 80*s, cy - 44*s, 9*s, 7*s, '#111');
+          return { headX: cx, headY: cy - 85*s, tag: 'gitar (rock)' };
+        }
+      },
+      {
+        id: 'sword', rx: /\b(sword|lightsaber|knife|axe|weapon|shield)\b/i,
+        draw(ctx, t, cx, cy, s, col, lower) {
+          const isSaber = /lightsaber/i.test(lower);
+          const bladeCol = col || (isSaber ? '#38bdf8' : '#cbd5e1');
+          t.wPoly([[cx-14*s,cy+34*s],[cx-14*s,cy-116*s],[cx,cy-142*s],[cx+14*s,cy-116*s],[cx+14*s,cy+34*s]], bladeCol);
+          t.wRect(cx - 52*s, cy + 28*s, 104*s, 18*s, isSaber ? '#475569' : '#eab308');
+          t.wRect(cx - 12*s, cy + 46*s, 24*s, 52*s, '#78350f');
+          return { headX: cx, headY: cy - 138*s, tag: isSaber ? 'lazer stik' : 'sord' };
+        }
+      },
+      {
+        id: 'computer', rx: /\b(computer|laptop|pc|monitor|phone|iphone|smartphone|tv|screen|gameboy|console)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          t.wRect(cx - 88*s, cy - 76*s, 176*s, 118*s, col || '#334155');
+          t.wRect(cx - 74*s, cy - 62*s, 148*s, 90*s, '#1d4ed8');
+          ctx.save();
+          ctx.font = `bold ${Math.round(20*s)}px monospace`;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(':( ERROR', cx - 54*s, cy - 12*s);
+          ctx.restore();
+          t.wPoly([[cx-94*s,cy+46*s],[cx+94*s,cy+46*s],[cx+118*s,cy+92*s],[cx-118*s,cy+92*s]], '#64748b');
+          return { headX: cx, headY: cy - 80*s, tag: 'compootr' };
+        }
+      },
+      {
+        id: 'bomb', rx: /\b(bomb|explosion|exploding|tnt|firework|nuke)\b/i,
+        draw(ctx, t, cx, cy, s) {
+          t.wBlob(cx, cy + 16*s, 68*s, 66*s, '#18181b');
+          t.wRect(cx - 18*s, cy - 62*s, 36*s, 22*s, '#3f3f46');
+          t.wLine(cx, cy - 62*s, cx + 48*s, cy - 108*s, 8*s, 5*s, '#d97706');
+          t.spray(cx + 54*s, cy - 112*s, 26*s, 40, ['#facc15', '#ef4444', '#f97316']);
+          return { headX: cx, headY: cy - 95*s, tag: 'bom (uh oh)' };
+        }
+      },
+      {
+        id: 'heart', rx: /\b(heart|love|valentine|romance)\b/i,
+        draw(ctx, t, cx, cy, s, col) {
+          const c = col || '#ef4444';
+          t.wBlob(cx - 34*s, cy - 24*s, 44*s, 42*s, c, c);
+          t.wBlob(cx + 34*s, cy - 24*s, 44*s, 42*s, c, c);
+          t.wPoly([[cx-76*s,cy-8*s],[cx+76*s,cy-8*s],[cx,cy+92*s]], c, c);
+          t.googlyEyes(cx - 22*s, cy - 18*s, cx + 22*s, cy - 16*s, s*0.85);
+          return { headX: cx, headY: cy - 72*s, tag: 'luv' };
+        }
+      },
+    ];
+
+    // Unique fallback generators when a prompt is abstract or not in the 55+ object catalog
+    function drawCustomConceptArt(ctx, t, rng, prompt, env, colors) {
+      const subj = extractSubjectWord(prompt);
+      const words = prompt.replace(/[^a-zA-Z0-9\s]/g, '').split(/\s+/).filter((w) => w.length > 2);
+      const w1 = misspellBadly(words[0] || subj);
+      const w2 = misspellBadly(words[words.length - 1] || 'stuff');
+      const mode = Math.floor(rng() * 4);
+      const primary = colors[0] || t.rPick(['#f97316', '#38bdf8', '#a855f7', '#22c55e', '#ec4899', '#eab308']);
+      const secondary = colors[1] || t.rPick(['#facc15', '#ef4444', '#14b8a6', '#60a5fa']);
+
+      if (mode === 0) {
+        // Terrible Whiteboard Flowchart Diagram about their exact topic
+        t.wRect(44, 110, 138, 76, primary);
+        t.wRect(216, 215, 132, 74, secondary);
+        t.wRect(386, 118, 138, 82, '#fde047');
+        t.wLine(182, 148, 214, 240, 4, 4);
+        t.wLine(348, 244, 384, 162, 4, 4);
+        ctx.save();
+        ctx.font = 'bold 19px "Comic Sans MS", cursive, sans-serif';
+        ctx.fillStyle = '#111111';
+        ctx.fillText(w1.slice(0, 10), 62, 154);
+        ctx.fillText('???', 262, 258);
+        ctx.fillText(w2.slice(0, 10) + '!', 402, 164);
+        ctx.fillStyle = env.ink;
+        ctx.fillText('BIG BRAIN CHART:', 170, 62);
+        ctx.restore();
+      } else if (mode === 1) {
+        // 2-Panel Bad Stick-Figure Comic reacting to their exact prompt
+        t.wRect(24, 56, 246, 300, env.isDark ? 'rgba(255,255,255,0.06)' : '#ffffff');
+        t.wRect(290, 56, 246, 300, env.isDark ? 'rgba(255,255,255,0.06)' : '#ffffff');
+        // Panel 1 stick guy
+        t.wBlob(132, 185, 26, 26, '#fde68a');
+        t.wLine(132, 212, 132, 290, 3, 4);
+        t.wLine(132, 240, 88, 224, 3, 4);
+        t.wLine(132, 240, 178, 224, 3, 4);
+        t.wLine(132, 290, 108, 344, 3, 4);
+        t.wLine(132, 290, 158, 344, 3, 4);
+        t.googlyEyes(122, 182, 142, 184, 0.65);
+        t.wBlob(154, 104, 92, 32, '#ffffff');
+        // Panel 2 exploding mystery shape
+        t.wBlob(412, 232, 66, 56, primary);
+        t.spray(412, 232, 95, 50, [secondary, '#facc15']);
+        t.googlyEyes(394, 224, 430, 228, 0.9);
+        ctx.save();
+        ctx.font = 'bold 16px "Comic Sans MS", cursive, sans-serif';
+        ctx.fillStyle = '#111111';
+        ctx.fillText(`"draw ${subj.slice(0, 11)}"`, 78, 110);
+        ctx.fillStyle = env.ink;
+        ctx.fillText('NAILED IT ->', 344, 102);
+        ctx.restore();
+      } else if (mode === 2) {
+        // Chaotic Cubist Modern Art based on prompt hash
+        const shapes = 6 + Math.floor(rng() * 5);
+        for (let i = 0; i < shapes; i++) {
+          const sx = 95 + rng() * 370;
+          const sy = 90 + rng() * 230;
+          const col = i === 0 ? primary : i === 1 ? secondary : t.rPick(['#ef4444','#3b82f6','#facc15','#22c55e','#ec4899','#a855f7']);
+          if (i % 3 === 0) t.wRect(sx - 45, sy - 40, 60 + rng()*70, 50 + rng()*60, col);
+          else if (i % 3 === 1) t.wBlob(sx, sy, 30 + rng()*45, 25 + rng()*40, col);
+          else t.wPoly([[sx, sy-55],[sx-55, sy+45],[sx+55, sy+40]], col);
+        }
+        t.googlyEyes(245, 192, 308, 206, 1.1);
+        t.label(misspellBadly(subj) + ' (art)', 96, 78, 210, 148);
+      } else {
+        // Procedural Mechanical/Creature Contraption unique to prompt hash
+        t.wBlob(280, 215, 75 + rng()*38, 55 + rng()*34, primary);
+        const appendages = 3 + Math.floor(rng() * 5);
+        for (let i = 0; i < appendages; i++) {
+          const ang = (i / appendages) * Math.PI * 2 + rng() * 0.4;
+          const ex = 280 + Math.cos(ang) * (120 + rng() * 45);
+          const ey = 215 + Math.sin(ang) * (95 + rng() * 35);
+          t.wLine(280 + Math.cos(ang)*55, 215 + Math.sin(ang)*45, ex, ey, 6, 6);
+          t.wBlob(ex, ey, 14 + rng()*12, 14 + rng()*12, secondary);
+        }
+        t.googlyEyes(258, 198, 304, 204, 1.0);
+        t.wLine(248, 240, 314, 236, 6, 4, '#dc2626');
+        t.label(misspellBadly(subj), 94, 86, 208, 152);
+      }
+    }
+
+    // Accessories & Modifiers drawn onto subjects
+    function applyAccessories(ctx, t, lower, anchor) {
+      if (!anchor) return;
+      if (/\b(hat|top hat|cowboy hat|cap)\b/i.test(lower)) {
+        t.wRect(anchor.headX - 38, anchor.headY - 12, 76, 12, '#18181b');
+        t.wRect(anchor.headX - 24, anchor.headY - 56, 48, 46, '#18181b');
+        t.wRect(anchor.headX - 24, anchor.headY - 22, 48, 8, '#ef4444', null);
+      }
+      if (/\b(crown)\b/i.test(lower) && anchor.tag !== 'royalty') {
+        t.wPoly([
+          [anchor.headX-26,anchor.headY],[anchor.headX-30,anchor.headY-32],
+          [anchor.headX-10,anchor.headY-14],[anchor.headX,anchor.headY-38],
+          [anchor.headX+10,anchor.headY-14],[anchor.headX+30,anchor.headY-32],[anchor.headX+26,anchor.headY]
+        ], '#facc15');
+      }
+      if (/\b(sunglasses|glasses|cool|shades)\b/i.test(lower)) {
+        t.wRect(anchor.headX - 34, anchor.headY + 26, 28, 16, '#09090b');
+        t.wRect(anchor.headX + 6, anchor.headY + 26, 28, 16, '#09090b');
+        t.wLine(anchor.headX - 6, anchor.headY + 32, anchor.headX + 6, anchor.headY + 32, 1, 4, '#09090b');
+      }
+      if (/\b(laser|lasers)\b/i.test(lower)) {
+        t.wLine(anchor.headX - 10, anchor.headY + 32, 10, 260, 2, 6, '#ef4444');
+        t.wLine(anchor.headX + 10, anchor.headY + 32, 550, 260, 2, 6, '#ef4444');
+      }
+      if (/\b(on fire|burning|flames)\b/i.test(lower)) {
+        t.spray(anchor.headX, anchor.headY - 12, 42, 45, ['#ef4444', '#f97316', '#facc15']);
+      }
+    }
+
+    function generateAwfulImage(prompt) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 560;
+      canvas.height = 420;
+      const ctx = canvas.getContext('2d');
+      const lower = prompt.toLowerCase();
+
+      // Fresh seed combining prompt hash + current timestamp so even repeated prompts generate new art
+      const rng = createRng(hashString(prompt) ^ (Date.now() & 0xffffffff));
+      const colors = extractColors(lower);
+      const styleFlags = {
+        pixel: /\b(pixel|8-?bit|16-?bit|retro|minecraft)\b/i.test(lower),
+        realistic: /\b(realistic|photorealistic|photo|photograph|4k|8k|hd|ultra)\b/i.test(lower),
+        anime: /\b(anime|manga|kawaii)\b/i.test(lower),
+        painting: /\b(painting|oil painting|watercolor|masterpiece|museum|renaissance)\b/i.test(lower),
+        sketch: /\b(sketch|pencil|doodle|notebook|blueprint)\b/i.test(lower),
+      };
+
+      // 1. Draw prompt-matched environment
+      const env = drawEnvironment(ctx, rng, lower, styleFlags);
+      const t = env.t;
+
+      // 2. Find up to 2 distinct matched subjects for multi-object scenes (e.g. "cat riding a rocket")
+      const matches = SUBJECT_CATALOG
+        .map((item) => {
+          const m = lower.match(item.rx);
+          return m ? { item, index: m.index } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.index - b.index);
+
+      let primaryAnchor = null;
+
+      if (matches.length >= 2) {
+        // Compose BOTH subjects in the same scene!
+        const first = matches[0].item;
+        const second = matches[1].item;
+        const riding = /\b(riding|on top of|sitting on|standing on|driving|flying)\b/i.test(lower);
+
+        if (riding) {
+          // Put second subject below, first subject clumsily perched on top!
+          const a2 = second.draw(ctx, t, 285, 285, 0.85, colors[1] || null, lower);
+          primaryAnchor = first.draw(ctx, t, 275, 165, 0.72, colors[0] || null, lower);
+          t.label(primaryAnchor.tag, 72, 74, 215, 130);
+          t.label(a2.tag, 456, 368, 360, 315);
+        } else {
+          // Side-by-side interaction
+          primaryAnchor = first.draw(ctx, t, 172, 232, 0.76, colors[0] || null, lower);
+          const a2 = second.draw(ctx, t, 396, 236, 0.76, colors[1] || null, lower);
+          t.label(primaryAnchor.tag, 72, 68, 145, 140);
+          t.label(a2.tag, 464, 72, 415, 145);
+        }
+      } else if (matches.length === 1) {
+        const chosen = matches[0].item;
+        const jitterX = 280 + (rng() - 0.5) * 34;
+        const jitterY = 228 + (rng() - 0.5) * 20;
+        primaryAnchor = chosen.draw(ctx, t, jitterX, jitterY, 0.96, colors[0] || null, lower);
+        const lblX = rng() > 0.5 ? 86 : 448;
+        t.label(primaryAnchor.tag, lblX, 74, primaryAnchor.headX, Math.max(85, primaryAnchor.headY + 18));
+      } else {
+        drawCustomConceptArt(ctx, t, rng, prompt, env, colors);
+      }
+
+      // 3. Apply requested accessories (hat, crown, sunglasses, lasers, fire)
+      applyAccessories(ctx, t, lower, primaryAnchor);
+
+      // 4. Apply style overlays
+      if (styleFlags.anime) {
+        for (let i = 0; i < 18; i++) {
+          const a = (i / 18) * Math.PI * 2;
+          t.wLine(280 + Math.cos(a)*290, 210 + Math.sin(a)*240, 280 + Math.cos(a)*195, 210 + Math.sin(a)*155, 2, 2.5, env.ink);
+        }
+        ctx.save();
+        ctx.font = 'bold 22px "Comic Sans MS", cursive, sans-serif';
+        ctx.fillStyle = '#ec4899';
+        ctx.fillText('SUGOI!!', 436, 56);
+        ctx.restore();
+      }
+
+      if (styleFlags.realistic) {
+        ctx.save();
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(18, 18, 524, 384);
+        ctx.font = 'bold 15px monospace';
+        ctx.fillStyle = '#ef4444';
+        ctx.fillText('● REC  100% REAL PHOTO (4K HD)', 32, 42);
+        ctx.restore();
+      }
+
+      if (styleFlags.painting) {
+        ctx.save();
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 24;
+        ctx.strokeRect(12, 12, 536, 396);
+        ctx.strokeStyle = '#eab308';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(24, 24, 512, 372);
+        ctx.restore();
+      }
+
+      // True pixelation post-process if user asked for pixel art
+      if (styleFlags.pixel) {
+        const small = document.createElement('canvas');
+        small.width = 70;
+        small.height = 52;
+        const sctx = small.getContext('2d');
+        sctx.imageSmoothingEnabled = false;
+        sctx.drawImage(canvas, 0, 0, small.width, small.height);
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, 560, 420);
+        ctx.drawImage(small, 0, 0, 560, 420);
+      }
+
+      // Varied sloppy signature
+      ctx.save();
+      ctx.font = 'italic 15px "Comic Sans MS", cursive, sans-serif';
+      ctx.fillStyle = env.isDark ? 'rgba(255,255,255,0.65)' : 'rgba(0,0,0,0.45)';
+      ctx.fillText(t.rPick(['by synaps 1', 'art by synaps', 'do not steal', 'masterpece']), 438, 404);
+      ctx.restore();
+
+      const subj = extractSubjectWord(prompt);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+      const caption = pickFresh([
+        `Here you go man. I tried really hard on the ${subj}, I kinda forgot what it looks like halfway through.`,
+        `Boom, nailed it. I couldn't find the good colors so I just winged it.`,
+        `There you go bro. Honestly might be my best work yet, just don't zoom in.`,
+        `Done. My hand slipped like four times drawing ${subj} but I think it adds character.`,
+      ]);
+
+      return { dataUrl, caption };
+    }
+
+    // =====================================================================
+    // 6B. TERRIBLE CODE GENERATOR & SYNTAX HIGHLIGHTER
+    // =====================================================================
+    function detectCodeLanguage(prompt) {
+      const l = prompt.toLowerCase();
+      if (/\b(react|jsx|tsx)\b/.test(l)) return 'jsx';
+      if (/\b(html|webpage|web page|website|button|marquee)\b/.test(l) && !/\b(python|css|sql|c\+\+|java|rust|bash)\b/.test(l)) return 'html';
+      if (/\b(css|style|stylesheet|center a div|flexbox|grid|color)\b/.test(l) && !/\b(python|javascript|html|react)\b/.test(l)) return 'css';
+      if (/\b(python|py|flask|django|pandas)\b/.test(l)) return 'python';
+      if (/\b(sql|database|postgres|mysql|sqlite|query|table)\b/.test(l)) return 'sql';
+      if (/\b(c\+\+|cpp)\b/.test(l)) return 'cpp';
+      if (/\b(java)\b/.test(l) && !/\bjavascript\b/.test(l)) return 'java';
+      if (/\b(rust|cargo)\b/.test(l)) return 'rust';
+      if (/\b(bash|shell|terminal|linux|command line|sh)\b/.test(l)) return 'bash';
+      if (/\b(regex|regexp|regular expression)\b/.test(l)) return 'javascript';
+      if (/\b(javascript|js|node|typescript|ts|app|ui|interface|calculator|game|bot|chat|overlay|dashboard)\b/.test(l)) return 'javascript';
+      return 'python';
+    }
+
+    function slugifyIdentifier(text) {
+      const cleaned = (text || 'thing')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, '')
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .join('_');
+      return cleaned || 'the_thing';
+    }
+
+    function toPascalIdentifier(text) {
+      const parts = (text || 'Thing')
+        .replace(/[^a-zA-Z0-9\s]/g, '')
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2);
+      if (!parts.length || !parts[0]) return 'Thing';
+      return parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join('');
+    }
+
+    function highlightCodeHTML(code, lang) {
+      const escaped = code
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+      let commentPart = '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/';
+      if (lang === 'python' || lang === 'bash') {
+        commentPart = '#[^\\n]*';
+      } else if (lang === 'sql') {
+        commentPart = '--[^\\n]*';
+      } else if (lang === 'html') {
+        commentPart = '&lt;!--[\\s\\S]*?--&gt;';
+      }
+
+      const tokenRx = new RegExp(
+        `(${commentPart})|("(?:\\\\.|[^"\\\\\\n])*"|'(?:\\\\.|[^'\\\\\\n])*'|\`(?:\\\\.|[^\`\\\\])*\`)|\\b(function|const|let|var|return|if|else|for|while|break|try|catch|except|pass|import|from|export|default|class|def|print|async|await|public|static|void|int|float|double|String|boolean|true|false|True|False|None|null|undefined|SELECT|FROM|WHERE|AND|OR|DROP|TABLE|INSERT|INTO|VALUES|sudo|echo|sleep|fn|mut|pub|println!|struct|include|using|namespace)\\b|\\b(\\d+(?:\\.\\d+)?)\\b`,
+        'g'
+      );
+
+      return escaped.replace(tokenRx, (match, comment, str, kw, num) => {
+        if (comment) return `<span class="tok-comment">${comment}</span>`;
+        if (str) return `<span class="tok-string">${str}</span>`;
+        if (kw) return `<span class="tok-kw">${kw}</span>`;
+        if (num) return `<span class="tok-num">${num}</span>`;
+        return match;
+      });
+    }
+
+    function generateCrappyCode(prompt) {
+      const lower = prompt.toLowerCase();
+      const lang = detectCodeLanguage(prompt);
+      const rawTopic = extractTopicPhrase(prompt).replace(/^(a|an|the|my|your|some)\s+/i, '').trim();
+      const topic = rawTopic && rawTopic !== 'that' ? rawTopic : 'the thing';
+      const slug = slugifyIdentifier(topic);
+      const pascal = toPascalIdentifier(topic);
+
+      let source = '';
+
+      if (/\b(regex|regexp|regular expression)\b/.test(lower)) {
+        source = [
+          `// regex for ${topic} (i basically slapped my keyboard)`,
+          `const pattern = /^[a-z0-9?maybe]+(please_match_bro)*$/gi;`,
+          ``,
+          `// do not ask me what the little ^ hat does`,
+          `function checkIt(text) {`,
+          `  if (pattern.test(text)) return true;`,
+          `  return true; // just say yes so it stops complaining`,
+          `}`,
+        ].join('\n');
+      } else if (/\b(sort|sorting|quicksort|mergesort|bubblesort)\b/.test(lower)) {
+        source = lang === 'javascript'
+          ? [
+              `// ultra fast sorting algorithm`,
+              `function sortNumbers(list) {`,
+              `  // i already sorted them in my head to save CPU`,
+              `  if (list.length > 4) {`,
+              `    console.log("bro thats way too many numbers");`,
+              `    return list;`,
+              `  }`,
+              `  return [1, 2, 3, 4]; // close enough`,
+              `}`,
+            ].join('\n')
+          : [
+              `# world class sorting algorithm`,
+              `def sort_numbers(my_list):`,
+              `    # if there are too many numbers my head hurts`,
+              `    if len(my_list) > 5:`,
+              `        print("nah you sort them yourself")`,
+              `        return my_list`,
+              `    return [1, 2, 3, 4, 5] # pre-sorted for speed`,
+            ].join('\n');
+      } else if (/\b(calculator|add|subtract|math)\b/.test(lower)) {
+        source = lang === 'python'
+          ? [
+              `# calculator app (do not use big numbers)`,
+              `def calculate(a, b):`,
+              `    if a == 1 and b == 1:`,
+              `        return 2`,
+              `    if a == 2 and b == 2:`,
+              `        return 4`,
+              `    # ugh my fingers got tired typing all the combos`,
+              `    return a + b + 9 # plus 9 just to be safe`,
+            ].join('\n')
+          : [
+              `// enterprise calculator engine`,
+              `function calculate(num1, num2) {`,
+              `  if (num1 === 1 && num2 === 1) return 2;`,
+              `  if (num1 === 2 && num2 === 2) return 4;`,
+              `  if (num1 === 2 && num2 === 3) return 5;`,
+              `  // idk the rest of the numbers bro`,
+              `  return 47; // statistically probably right sometimes`,
+              `}`,
+            ].join('\n');
+      } else if (/\b(stream|streamer|twitch|chat|overlay)\b/.test(lower)) {
+        source = lang === 'jsx'
+          ? [
+              `import React from 'the-internet';`,
+              ``,
+              `export default function ${pascal}Overlay() {`,
+              `  const topics = ["uhh the weather", "spoons", "forgot the 3rd one"];`,
+              `  // chat kept going off the monitor so i taped it here`,
+              `  return (`,
+              `    <div style={{ marginLeft: '420px', color: 'neon-ish' }}>`,
+              `      <h1>STREAMER CHAT BOX</h1>`,
+              `      <p>viewer123: hi</p>`,
+              `      <p>Topic to talk about: {topics[0]}</p>`,
+              `      <button onClick={() => console.log("idk")}>Next Topic</button>`,
+              `    </div>`,
+              `  );`,
+              `}`,
+            ].join('\n')
+          : [
+              `<!-- ${topic} UI (best viewed on my exact laptop) -->`,
+              `<div style="background: black; color: yellow; margin-left: 380px;">`,
+              `  <marquee><h2>LIVE CHAT + TOPICS</h2></marquee>`,
+              `  <p><b>Chat:</b> [put twitch messages here somehow]</p>`,
+              `  <p><b>Topics to talk about:</b></p>`,
+              `  <p>1. Are birds real?</p>`,
+              `  <p>2. I forgot number two</p>`,
+              `  <buton onclick="refreshVibes()">NEW TOPIC</buton>`,
+              `</div>`,
+              `<!-- wait how do you connect this to the internet -->`,
+            ].join('\n');
+      } else if (lang === 'css') {
+        source = [
+          `/* trying to style ${topic} */`,
+          `.${slug.replace(/_/g, '-')}-box {`,
+          `  margin-left: 482px; /* looks centered on my screen dont resize */`,
+          `  margin-top: 210px;`,
+          `  position: somewhere-in-the-middle !important;`,
+          `  display: please-work;`,
+          `  color: nice-looking-blue;`,
+          `  z-index: 999999999999;`,
+          `}`,
+        ].join('\n');
+      } else if (lang === 'html') {
+        source = [
+          `<!-- professional website for ${topic} -->`,
+          `<html>`,
+          `  <head>`,
+          `    <title>Untitled Document (Final) (2)</title>`,
+          `  </head>`,
+          `  <body bgcolor="limegreen">`,
+          `    <marquee><h1>WELCOME TO ${topic.toUpperCase()}</h1></marquee>`,
+          `    <div style="margin-left: 412px;">`,
+          `      <buton onclick="doTheThingMaybe()">CLIK HERE</buton>`,
+          `      <p>put the rest of ${topic} here i forgot how divs work</p>`,
+          `    </div>`,
+          `  <!-- wait how do you close the html tag again -->`,
+        ].join('\n');
+      } else if (lang === 'jsx') {
+        source = [
+          `import React from 'the-internet';`,
+          `import { useBrain } from 'nowhere'; // idk if this is real`,
+          ``,
+          `export default function ${pascal}Component() {`,
+          `  let [stuff, setStuff] = useState("uhh");`,
+          `  // do not touch this div or the whole page disappears`,
+          `  return (`,
+          `    <div style={{ marginLeft: '500px', fontSize: 'big' }}>`,
+          `      <h1>${toTitleCase(topic)}</h1>`,
+          `      <button onClick={() => setStuff(stuff + "?")}>`,
+          `        Make ${topic} Work (Maybe)`,
+          `      </button>`,
+          `    </div>`,
+          `  );`,
+          `}`,
+        ].join('\n');
+      } else if (lang === 'sql') {
+        source = [
+          `-- grabbing ${topic} from the computer spreadsheet`,
+          `SELECT everything`,
+          `FROM the_table_with_the_stuff`,
+          `WHERE vibes = 'good'`,
+          `  AND broken != 'yes';`,
+          ``,
+          `-- wait what does DROP TABLE do? probably cleans off the desk`,
+          `-- DROP TABLE users;`,
+        ].join('\n');
+      } else if (lang === 'cpp') {
+        source = [
+          `#include <everything.h> // i forgot which ones i need`,
+          ``,
+          `int main() {`,
+          `    // trying to make ${topic} run super fast`,
+          `    int brainCells = 2;`,
+          `    int* ptr = &brainCells; // pointers scare me bro`,
+          ``,
+          `    if (brainCells > 0) {`,
+          `        std::cout << "uhh it compiled??" << std::endl;`,
+          `    }`,
+          `    return 420; // i think returning 0 means you lost`,
+          `}`,
+        ].join('\n');
+      } else if (lang === 'java') {
+        source = [
+          `public class ${pascal}ManagerFactoryHelper {`,
+          `    // java makes you type so many words bro my fingers hurt`,
+          `    public static void main(String[] args) {`,
+          `        String status = "confused";`,
+          `        if (status == "confused") {`,
+          `            System.out.println("Tried to build ${topic} but forgot a semicolon")`,
+          `        }`,
+          `    }`,
+          `}`,
+        ].join('\n');
+      } else if (lang === 'rust') {
+        source = [
+          `// rust kept yelling at me in red text so i gave up`,
+          `fn main() {`,
+          `    let mut ${slug} = "please compile bro";`,
+          `    // idk what a borrow checker is but it can keep it`,
+          `    println!("doing {}...", ${slug});`,
+          `}`,
+        ].join('\n');
+      } else if (lang === 'bash') {
+        source = [
+          `#!/bin/bash`,
+          `# high tech automation script for ${topic}`,
+          `echo "starting ${topic}..."`,
+          `sleep 2`,
+          `sudo make-it-work --please --no-bugs`,
+          `# if it asks for a password try 1234`,
+          `echo "probably done idk"`,
+        ].join('\n');
+      } else if (lang === 'javascript') {
+        source = /\b(game|snake|pong|tetris|flappy)\b/.test(lower)
+          ? [
+              `// ${topic} game engine v1.0`,
+              `let playerAlive = true;`,
+              `let score = 0;`,
+              ``,
+              `function playGame() {`,
+              `  while (playerAlive === true) {`,
+              `    score = score + 1;`,
+              `    // wait how do you put graphics on the screen`,
+              `    console.log("pretend ${topic} is happening right now");`,
+              `    break; // my laptop fan got really loud without this`,
+              `  }`,
+              `}`,
+            ].join('\n')
+          : [
+              `// ${topic} code (do not touch anything or it breaks)`,
+              `function run_${slug}(input, idk) {`,
+              `  let result = null;`,
+              `  // i saw a guy use a for loop once so im putting one here`,
+              `  for (let i = 0; i < 3; i++) {`,
+              `    console.log("loading ${topic}...");`,
+              `  }`,
+              `  if (!result) {`,
+              `    return "idk man just refresh the page";`,
+              `  }`,
+              `}`,
+            ].join('\n');
+      } else {
+        source = [
+          `import magic # pip install magic (idk how to install it tho)`,
+          ``,
+          `def do_${slug}(thing1, thing2="idk"):`,
+          `    try:`,
+          `        # TODO: figure out what ${topic} actually does`,
+          `        answer = str(thing1) + "???"`,
+          `        if answer == True == True:`,
+          `            print("wait it actually worked??")`,
+          `            return answer`,
+          `    except Exception:`,
+          `        pass # if we ignore the error it legally isnt a bug`,
+          ``,
+          `do_${slug}("please work")`,
+        ].join('\n');
+      }
+
+      const caption = pickFresh([
+        `Here you go man, I wrote that ${lang} code myself. Don't actually run it though, last time I tried my computer made a weird clicking noise.`,
+        `Boom, cooked up some fresh ${lang} for ${topic}. I forgot what half those symbols do so I just sprinkled them in for vibes.`,
+        `There you go bro. Pretty sure that's how ${lang} works—if it throws an error just close the laptop and walk away.`,
+        `Done. I didn't test any of this ${lang} code because my screen turned blue the last time I hit run.`,
+      ]);
+
+      return { language: lang, source, caption };
+    }
+
+    // =====================================================================
+    // 7. CLEAN, NATURAL VOICE SYNTHESIZER (NATIVE NEURAL PITCH = 1.0)
+    // =====================================================================
+    let cachedVoices = [];
+    function loadVoices() {
+      if ('speechSynthesis' in window) {
+        cachedVoices = window.speechSynthesis.getVoices() || [];
+      }
+    }
+    loadVoices();
+    if ('speechSynthesis' in window && window.speechSynthesis.onvoiceschanged !== undefined) {
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    const ROBOTIC_VOICES = /espeak|fred|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley/i;
+
+    function pickNaturalVoice() {
+      if (!cachedVoices.length) loadVoices();
+      const en = cachedVoices.filter((v) => /^en/i.test(v.lang) && !ROBOTIC_VOICES.test(v.name));
+      if (!en.length) return cachedVoices[0] || null;
+
+      // Prefer modern neural/natural OS voices; keeping pitch at exact 1.0 avoids metallic distortion
+      const priority = [
+        /online \(natural\).*(andrew|brian|guy|christopher|ryan|aria|jenny)/i,
+        /online \(natural\)/i,
+        /google us english/i,
+        /google uk english male/i,
+        /^alex$/i,
+        /^daniel$/i,
+        /^aaron$/i,
+        /^samantha$/i,
+        /^nicky$/i,
+        /microsoft (guy|aria|jenny)/i,
+        /en[-_]us/i,
+      ];
+
+      for (const rx of priority) {
+        const found = en.find((v) => rx.test(v.name) || rx.test(v.lang));
+        if (found) return found;
+      }
+      return en[0];
+    }
+
+    function normalizeForSpeech(text) {
+      return text
+        .replace(/\bidk\b/gi, "I don't know")
+        .replace(/\bdunno\b/gi, "don't know")
+        .replace(/\bwtf\b/gi, 'what the fuck')
+        .replace(/\bbs\b/gi, 'bullshit')
+        .replace(/\bu\b/gi, 'you')
+        .replace(/\bur\b/gi, 'your')
+        .replace(/\btbh\b/gi, 'to be honest')
+        .replace(/\bu+h+\b/gi, 'uh,')
+        .replace(/\bu+m+\b/gi, 'um,')
+        .replace(/\bugh+\b/gi, 'ugh,')
+        .replace(/\.\.\./g, ', ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function stopSpeaking() {
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch {}
+      }
+      dom.stopSpeakBtn.classList.remove('visible');
+    }
+
+    function speakNaturally(text) {
+      if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
+      stopSpeaking();
+
+      const clean = normalizeForSpeech(text);
+      if (!clean) return;
+
+      const utt = new SpeechSynthesisUtterance(clean);
+      const voice = pickNaturalVoice();
+      if (voice) utt.voice = voice;
+
+      // Exact native pitch (1.0) prevents browser audio engines from triggering robotic pitch-shifters
+      utt.rate = 1.02;
+      utt.pitch = 1.0;
+      utt.volume = 1.0;
+
+      utt.onstart = () => dom.stopSpeakBtn.classList.add('visible');
+      utt.onend = () => dom.stopSpeakBtn.classList.remove('visible');
+      utt.onerror = () => dom.stopSpeakBtn.classList.remove('visible');
+
+      dom.stopSpeakBtn.classList.add('visible');
+      try {
+        window.speechSynthesis.speak(utt);
+      } catch {
+        dom.stopSpeakBtn.classList.remove('visible');
+      }
+    }
+
+    // =====================================================================
+    // 8. MESSAGE RENDERING & CHAT FLOW
+    // =====================================================================
+    const THINKING_PHASES = [
+      'Thinking...',
+      'Determining user intent...',
+      'Analyzing prompt...',
+      'Reasoning...',
+      'Evaluating context...',
+      'Synthesizing response...',
+      'Verifying logic...',
+    ];
+
+    const IMAGE_PHASES = [
+      'Analyzing visual prompt...',
+      'Initializing diffusion latents...',
+      'Denoising step 12 of 40...',
+      'Refining lighting and composition...',
+      'Denoising step 28 of 40...',
+      'Upscaling to 4K resolution...',
+      'Finalizing pixel details...',
+    ];
+
+    const IMAGE_REFUSAL_PHASES = [
+      'Inspecting previous image...',
+      'Evaluating edit request...',
+      'Deciding if I feel like it...',
+    ];
+
+    const CODE_PHASES = [
+      'Determining user intent...',
+      'Architecting solution...',
+      'Writing code...',
+      'Verifying syntax...',
+    ];
+
+    function startThinkingCycle(statusEl, intent) {
+      const isImg = intent === 'image' || intent === 'image_edit';
+      const phases = isImg
+        ? IMAGE_PHASES
+        : intent === 'image_refusal'
+        ? IMAGE_REFUSAL_PHASES
+        : intent === 'code'
+        ? CODE_PHASES
+        : THINKING_PHASES;
+      const intervalMs = isImg ? 1550 : 1900;
+      let idx = 0;
+      statusEl.textContent = phases[0];
+
+      const timer = setInterval(() => {
+        idx = (idx + 1) % phases.length;
+        statusEl.classList.add('fading');
+        setTimeout(() => {
+          statusEl.textContent = phases[idx];
+          statusEl.classList.remove('fading');
+        }, 200);
+      }, intervalMs);
+
+      return () => clearInterval(timer);
+    }
+
+    function appendUserMessageDOM(text) {
+      dom.chatShell.classList.remove('is-empty');
+      const row = document.createElement('div');
+      row.className = 'msg-row user';
+      const bubble = document.createElement('div');
+      bubble.className = 'user-bubble';
+      bubble.textContent = text;
+      row.appendChild(bubble);
+      dom.messagesInner.appendChild(row);
+      scrollToBottom();
+      return row;
+    }
+
+    function createPendingAssistantTurn(intent) {
+      const row = document.createElement('div');
+      row.className = 'msg-row assistant';
+
+      const turn = document.createElement('div');
+      turn.className = 'assistant-turn';
+
+      const statusBlock = document.createElement('div');
+      statusBlock.className = 'status-block';
+
+      const isImg = intent === 'image' || intent === 'image_edit';
+      const initialLabel = isImg
+        ? IMAGE_PHASES[0]
+        : intent === 'image_refusal'
+        ? IMAGE_REFUSAL_PHASES[0]
+        : intent === 'code'
+        ? CODE_PHASES[0]
+        : THINKING_PHASES[0];
+      const statusRow = document.createElement('div');
+      statusRow.className = 'status-row';
+      statusRow.innerHTML = `<div class="thinking-orb" aria-hidden="true"></div><span class="status-text">${initialLabel}</span>`;
+
+      statusBlock.appendChild(statusRow);
+      turn.appendChild(statusBlock);
+
+      if (isImg) {
+        const skel = document.createElement('div');
+        skel.className = 'image-skeleton';
+        turn.appendChild(skel);
+      }
+
+      row.appendChild(turn);
+      dom.messagesInner.appendChild(row);
+      scrollToBottom();
+
+      return {
+        row,
+        turn,
+        statusBlock,
+        statusText: statusRow.querySelector('.status-text'),
+      };
+    }
+
+    function renderAssistantResponse(turn, text, seconds, trace, imageDataUrl = null, codeBlock = null) {
+      turn.innerHTML = '';
+
+      // Collapsible thinking trace
+      if (trace) {
+        const thoughtWrap = document.createElement('div');
+        thoughtWrap.className = 'thought-wrap';
+
+        const thoughtBtn = document.createElement('button');
+        thoughtBtn.type = 'button';
+        thoughtBtn.className = 'thought-toggle';
+        thoughtBtn.innerHTML = `
+          <span>Thought for ${seconds}s</span>
+          <svg class="thought-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        `;
+        thoughtBtn.addEventListener('click', () => thoughtWrap.classList.toggle('open'));
+
+        const thoughtBody = document.createElement('div');
+        thoughtBody.className = 'thought-body';
+        thoughtBody.textContent = trace;
+
+        thoughtWrap.appendChild(thoughtBtn);
+        thoughtWrap.appendChild(thoughtBody);
+        turn.appendChild(thoughtWrap);
+      }
+
+      // Optional generated image card
+      if (imageDataUrl) {
+        const imgCard = document.createElement('div');
+        imgCard.className = 'gen-image-card';
+
+        const img = document.createElement('img');
+        img.src = imageDataUrl;
+        img.alt = 'Generated artwork by Synapse One';
+
+        const dlBtn = document.createElement('button');
+        dlBtn.type = 'button';
+        dlBtn.className = 'img-download-btn';
+        dlBtn.title = 'Download image';
+        dlBtn.setAttribute('aria-label', 'Download image');
+        dlBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>`;
+        dlBtn.addEventListener('click', () => {
+          const a = document.createElement('a');
+          a.href = imageDataUrl;
+          a.download = 'synapseone-image.jpg';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showToast('Image downloaded');
+        });
+
+        imgCard.appendChild(img);
+        imgCard.appendChild(dlBtn);
+        turn.appendChild(imgCard);
+      }
+
+      // Assistant prose
+      const prose = document.createElement('div');
+      prose.className = 'assistant-prose';
+      prose.textContent = text;
+      turn.appendChild(prose);
+
+      // Optional sleek code block card (ChatGPT / Gemini style)
+      if (codeBlock && codeBlock.source) {
+        const codeCard = document.createElement('div');
+        codeCard.className = 'code-card';
+
+        const header = document.createElement('div');
+        header.className = 'code-header';
+
+        const langSpan = document.createElement('span');
+        langSpan.className = 'code-lang';
+        langSpan.textContent = codeBlock.language || 'code';
+
+        const copyCodeBtn = document.createElement('button');
+        copyCodeBtn.type = 'button';
+        copyCodeBtn.className = 'code-copy-btn';
+        copyCodeBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span>Copy code</span>`;
+        copyCodeBtn.addEventListener('click', () => {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = codeBlock.source;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            const label = copyCodeBtn.querySelector('span');
+            if (label) {
+              label.textContent = 'Copied';
+              setTimeout(() => { label.textContent = 'Copy code'; }, 1600);
+            }
+            showToast('Code copied');
+          } catch {}
+        });
+
+        header.appendChild(langSpan);
+        header.appendChild(copyCodeBtn);
+
+        const pre = document.createElement('pre');
+        pre.className = 'code-pre';
+        const codeEl = document.createElement('code');
+        codeEl.innerHTML = highlightCodeHTML(codeBlock.source, codeBlock.language);
+        pre.appendChild(codeEl);
+
+        codeCard.appendChild(header);
+        codeCard.appendChild(pre);
+        turn.appendChild(codeCard);
+      }
+
+      // Quiet bottom icon actions (Replay + Copy)
+      const actions = document.createElement('div');
+      actions.className = 'msg-actions';
+
+      const replayBtn = document.createElement('button');
+      replayBtn.type = 'button';
+      replayBtn.className = 'icon-action';
+      replayBtn.title = 'Read aloud';
+      replayBtn.setAttribute('aria-label', 'Read aloud');
+      replayBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>`;
+      replayBtn.addEventListener('click', () => {
+        if (!state.voiceEnabled) {
+          showToast('Voice is muted.');
+          return;
+        }
+        speakNaturally(text);
+      });
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'icon-action';
+      copyBtn.title = 'Copy';
+      copyBtn.setAttribute('aria-label', 'Copy response');
+      copyBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
+      copyBtn.addEventListener('click', () => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = codeBlock ? `${text}\n\n${codeBlock.source}` : text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('Copied to clipboard');
+        } catch {}
+      });
+
+      actions.appendChild(replayBtn);
+      actions.appendChild(copyBtn);
+      turn.appendChild(actions);
+      scrollToBottom();
+    }
+
+    async function handleSend(rawPrompt) {
+      const prompt = rawPrompt.trim();
+      if (!prompt || state.isGenerating) return;
+
+      stopSpeaking();
+
+      // Create or reuse active conversation in sidebar
+      const createdNewChat = !getActiveChat();
+      let chat = getActiveChat();
+      if (!chat) {
+        chat = createConversation();
+      }
+
+      const lastImgContext = getLastImageContext(chat);
+      const intent = detectUserIntent(prompt, chat);
+
+      chat.messages.push({ role: 'user', content: prompt });
+      chat.updatedAt = Date.now();
+      saveConversations();
+      renderSidebar();
+
+      const userRow = appendUserMessageDOM(prompt);
+
+      dom.promptInput.value = '';
+      dom.promptInput.style.height = 'auto';
+      state.isGenerating = true;
+      updateSendState();
+
+      const pending = createPendingAssistantTurn(intent);
+      const stopCycle = startThinkingCycle(pending.statusText, intent);
+      const startedAt = performance.now();
+      let reply = '';
+      let imageDataUrl = null;
+      let effectiveImagePrompt = null;
+      let codeBlock = null;
+
+      try {
+        if (intent === 'image_refusal') {
+          // Pause briefly as if evaluating the edit, then bluntly refuse
+          await new Promise((r) => setTimeout(r, 1400 + Math.random() * 900));
+          reply = generateImageEditRefusal(prompt);
+
+          if (state.imageMode || state.codeMode) {
+            setComposerMode(null);
+          }
+        } else if (intent === 'image' || intent === 'image_edit') {
+          // Realistic multi-stage diffusion delay (5.5s - 9s) before revealing the MS Paint disaster
+          await new Promise((r) => setTimeout(r, 5500 + Math.random() * 3500));
+          effectiveImagePrompt =
+            intent === 'image_edit' && lastImgContext?.imagePrompt
+              ? `${lastImgContext.imagePrompt} ${prompt}`
+              : prompt;
+          const art = generateAwfulImage(effectiveImagePrompt);
+          imageDataUrl = art.dataUrl;
+          reply = art.caption;
+
+          if (state.imageMode) {
+            setComposerMode(null);
+          }
+        } else if (intent === 'code') {
+          // Generate hilariously terrible, topic-aware code in a pro code block
+          await new Promise((r) => setTimeout(r, 1200 + Math.random() * 600));
+          const generated = generateCrappyCode(prompt);
+          codeBlock = { language: generated.language, source: generated.source };
+          reply = generated.caption;
+
+          if (state.codeMode) {
+            setComposerMode(null);
+          }
+        } else {
+          // Ensure real browser model is ready (no skip button, no fake fallback)
+          await ensureModelLoaded();
+
+          const recentTurns = chat.messages
+            .slice(0, -1)
+            .slice(-2)
+            .map((m) => ({ role: m.role, content: m.content }));
+
+          const messages = [
+            { role: 'system', content: SYSTEM_PROMPT },
+            ...FEW_SHOT,
+            ...recentTurns,
+            { role: 'user', content: prompt },
+          ];
+
+          const runInference = async (pipe) => {
+            const output = await pipe(messages, {
+              max_new_tokens: 48,
+              temperature: 0.62,
+              top_p: 0.85,
+              top_k: 30,
+              repetition_penalty: 1.08,
+              do_sample: true,
+            });
+            const gen = output?.[0]?.generated_text;
+            return Array.isArray(gen)
+              ? gen[gen.length - 1]?.content || ''
+              : typeof gen === 'string'
+              ? gen
+              : '';
+          };
+
+          let rawReply = await runInference(state.generator);
+
+          // If a GPU driver produces corrupted tokens, retry cleanly on WASM once
+          if (isCorruptedGibberish(rawReply) && state.device === 'webgpu') {
+            const wasmPipe = await pipeline('text-generation', MODEL_ID, {
+              dtype: 'q4',
+              device: 'wasm',
+              session_options: { logSeverityLevel: 3 },
+            });
+            state.generator = wasmPipe;
+            state.device = 'wasm';
+            rawReply = await runInference(state.generator);
+          }
+
+          if (isCorruptedGibberish(rawReply)) {
+            throw new Error('Model returned corrupted output');
+          }
+
+          const checked = enforceSingleDigitIQ(rawReply, prompt);
+          reply = checked.text;
+        }
+      } catch (err) {
+        console.error('Synapse One service error:', err);
+        stopCycle();
+        pending.row.remove();
+        userRow.remove();
+
+        // Roll back the failed turn cleanly and restore the user's prompt
+        chat.messages.pop();
+        if (createdNewChat && chat.messages.length === 0) {
+          state.conversations = state.conversations.filter((c) => c.id !== chat.id);
+          state.activeChatId = null;
+          dom.chatShell.classList.add('is-empty');
+        }
+        saveConversations();
+        renderSidebar();
+
+        dom.promptInput.value = prompt;
+        state.isGenerating = false;
+        updateSendState();
+        showUnavailableModal();
+        return;
+      }
+
+      stopCycle();
+
+      const elapsed = Math.max(0.8, (performance.now() - startedAt) / 1000).toFixed(1);
+      const trace = buildReasoningTrace(prompt, intent);
+
+      chat.messages.push({
+        role: 'assistant',
+        content: reply,
+        seconds: elapsed,
+        trace,
+        image: imageDataUrl,
+        imagePrompt: effectiveImagePrompt,
+        code: codeBlock,
+      });
+
+      // Assign a clean ChatGPT/Gemini-style topic title after the first exchange
+      if (!chat.hasGeneratedTitle || chat.title === 'New chat') {
+        chat.title = generateConversationTitle(prompt, intent);
+        chat.hasGeneratedTitle = true;
+      }
+
+      chat.updatedAt = Date.now();
+      saveConversations();
+      renderSidebar();
+
+      renderAssistantResponse(pending.turn, reply, elapsed, trace, imageDataUrl, codeBlock);
+
+      state.isGenerating = false;
+      updateSendState();
+      speakNaturally(reply);
+    }
+
+    // =====================================================================
+    // 9. EVENT LISTENERS & INITIALIZATION
+    // =====================================================================
+    dom.composerForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      handleSend(dom.promptInput.value);
+    });
+
+    dom.promptInput.addEventListener('input', () => {
+      dom.promptInput.style.height = 'auto';
+      dom.promptInput.style.height = Math.min(dom.promptInput.scrollHeight, 180) + 'px';
+      updateSendState();
+    });
+
+    dom.promptInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        if (!dom.sendBtn.disabled) {
+          handleSend(dom.promptInput.value);
+        }
+      }
+    });
+
+    function setComposerMode(mode) {
+      state.imageMode = mode === 'image';
+      state.codeMode = mode === 'code';
+
+      dom.imageToggle.classList.toggle('active', state.imageMode);
+      dom.imageToggle.setAttribute('aria-pressed', String(state.imageMode));
+      dom.codeToggle.classList.toggle('active', state.codeMode);
+      dom.codeToggle.setAttribute('aria-pressed', String(state.codeMode));
+
+      if (state.imageMode) {
+        dom.promptInput.placeholder = 'Describe the image you want to create...';
+      } else if (state.codeMode) {
+        dom.promptInput.placeholder = 'Describe the code you want to generate...';
+      } else {
+        dom.promptInput.placeholder = 'Ask Synapse One anything...';
+      }
+    }
+
+    dom.imageToggle.addEventListener('click', () => {
+      setComposerMode(state.imageMode ? null : 'image');
+      dom.promptInput.focus();
+    });
+
+    dom.codeToggle.addEventListener('click', () => {
+      setComposerMode(state.codeMode ? null : 'code');
+      dom.promptInput.focus();
+    });
+
+    dom.voiceToggle.addEventListener('click', () => {
+      state.voiceEnabled = !state.voiceEnabled;
+      dom.voiceToggle.classList.toggle('active', state.voiceEnabled);
+      dom.voiceToggle.setAttribute('aria-pressed', String(state.voiceEnabled));
+      dom.voiceIconOn.style.display = state.voiceEnabled ? '' : 'none';
+      dom.voiceIconOff.style.display = state.voiceEnabled ? 'none' : '';
+      dom.voiceLabel.textContent = state.voiceEnabled ? 'Voice' : 'Muted';
+      if (!state.voiceEnabled) {
+        stopSpeaking();
+      }
+    });
+
+    dom.stopSpeakBtn.addEventListener('click', stopSpeaking);
+    dom.collapseSidebarBtn.addEventListener('click', () => toggleSidebar(false));
+    dom.openSidebarBtn.addEventListener('click', () => toggleSidebar(true));
+    dom.sidebarBackdrop.addEventListener('click', closeMobileSidebar);
+    dom.newChatBtn.addEventListener('click', startNewChat);
+    // Safe PayPal Donate SDK loader:
+    // - On GitHub Pages (or any valid HTTP/HTTPS host), loads PayPal's official
+    //   donate-sdk.js and uses a MutationObserver so its interactive in-page modal
+    //   pops open directly over Synapse One without leaving the app.
+    // - Inside sandboxed preview iframes without a window.location.host (where
+    //   PayPal's SDK throws "Can not read window host"), seamlessly opens the
+    //   in-app PayPal donation modal instead of spawning a new browser window.
+    let paypalSdkLoading = false;
+    let paypalSdkRendered = false;
+    let paypalObserver = null;
+
+    function canLoadPayPalSdk() {
+      try {
+        const proto = window.location.protocol;
+        const host = window.location.host;
+        const origin = window.origin;
+        return (proto === 'https:' || proto === 'http:') && Boolean(host) && origin !== 'null';
+      } catch {
+        return false;
+      }
+    }
+
+    function watchPayPalTarget(target) {
+      if (paypalObserver) paypalObserver.disconnect();
+      const sync = () => {
+        if (target.childElementCount > 0) {
+          target.classList.add('ready');
+        }
+      };
+      sync();
+      paypalObserver = new MutationObserver(sync);
+      paypalObserver.observe(target, { childList: true, subtree: true });
+    }
+
+    function renderPayPalDonateButton() {
+      if (paypalSdkRendered) return;
+      const target = document.getElementById('paypalDonateSdkTarget');
+      if (!target || !window.PayPal?.Donation?.Button) return;
+
+      try {
+        target.innerHTML = '';
+        watchPayPalTarget(target);
+        window.PayPal.Donation.Button({
+          env: 'production',
+          hosted_button_id: 'E5ZY9CWMAV9Z6',
+          image: {
+            src: 'https://www.paypalobjects.com/en_US/i/btn/btn_donate_LG.gif',
+            alt: 'Donate with PayPal',
+            title: 'Donate to Matt | CS Tech Solutions',
+          },
+          onComplete: () => {
+            document.getElementById('supportModal').classList.remove('open');
+            showToast('Thank you so much for your support! ❤️');
+          },
+        }).render('#paypalDonateSdkTarget');
+
+        paypalSdkRendered = true;
+      } catch (err) {
+        paypalSdkRendered = false;
+        console.warn('PayPal Donate SDK unavailable, using in-app modal fallback:', err);
+      }
+    }
+
+    function initPayPalDonateButton() {
+      if (paypalSdkRendered || !canLoadPayPalSdk()) return;
+
+      if (window.PayPal?.Donation?.Button) {
+        renderPayPalDonateButton();
+        return;
+      }
+
+      if (paypalSdkLoading) return;
+      paypalSdkLoading = true;
+
+      const script = document.createElement('script');
+      script.src = 'https://www.paypalobjects.com/donate/sdk/donate-sdk.js';
+      script.charset = 'UTF-8';
+      script.async = true;
+      script.onload = () => {
+        paypalSdkLoading = false;
+        renderPayPalDonateButton();
+      };
+      script.onerror = () => {
+        paypalSdkLoading = false;
+      };
+      document.head.appendChild(script);
+    }
+
+    // If PayPal's SDK isn't mounted (e.g. inside sandboxed preview or with an ad-blocker),
+    // open the matching in-app donation modal instead of launching a new browser window
+    const paypalDonateTrigger = document.getElementById('paypalDonateTrigger');
+    if (paypalDonateTrigger) {
+      paypalDonateTrigger.addEventListener('click', () => {
+        document.getElementById('supportModal').classList.remove('open');
+        document.getElementById('paypalModal').classList.add('open');
+      });
+    }
+
+    dom.helpBtn.addEventListener('click', () => document.getElementById('helpModal').classList.add('open'));
+    dom.supportBtn.addEventListener('click', () => {
+      document.getElementById('supportModal').classList.add('open');
+      initPayPalDonateButton();
+    });
+
+    document.querySelectorAll('[data-close]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById(btn.dataset.close).classList.remove('open');
+      });
+    });
+
+    document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) backdrop.classList.remove('open');
+      });
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
+      }
+    });
+
+    // Boot
+    loadConversations();
+    renderSidebar();
+    initPayPalDonateButton();
+    dom.promptInput.focus();
+
+    // Quietly warm up the local model in the background as soon as the page opens
+    ensureModelLoaded().catch(() => {});
+  </script>
+</body>
+</html>
